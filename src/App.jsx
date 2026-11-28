@@ -4942,10 +4942,18 @@ function computeStats({ drivers, teams, raceResults, selectedCategoryId, seasonT
     const seasonTitle = seasonTitles.find((title) => normalizeSeasonId(title.seasonId) === season.id && normalizeCategoryId(title.categoryId) === activeCategoryId);
     const driverChampionIds = new Set();
     const constructorChampionTeamIds = new Set();
-    let seasonDriverStats = Array.from(driverMap.values()).filter((driver) => driver.points > 0 || (driver.participations?.[season.id] || []).some((category) => normalizeCategoryId(category) === activeCategoryId)).sort(sortSeasonStandings);
+    const constructorChampionDriverIds = new Set(normalizeIdList(seasonTitle?.constructorDriverIds).map(String));
+    let seasonDriverStats = Array.from(driverMap.values()).filter((driver) =>
+      driver.points > 0
+      || (driver.participations?.[season.id] || []).some((category) => normalizeCategoryId(category) === activeCategoryId)
+      || idsEqual(driver.id, seasonTitle?.driverId)
+      || constructorChampionDriverIds.has(String(driver.id))
+    ).sort(sortSeasonStandings);
     let seasonTeamStats = Array.from(teamMap.values()).filter((team) => {
       const relatedDrivers = drivers.filter((driver) => idsEqual(driver.teamHistory?.[season.id] || driver.teamId, team.id));
-      return team.points > 0 || relatedDrivers.some((driver) => (driver.participations?.[season.id] || []).some((category) => normalizeCategoryId(category) === activeCategoryId));
+      return team.points > 0
+        || idsEqual(team.id, seasonTitle?.teamId)
+        || relatedDrivers.some((driver) => (driver.participations?.[season.id] || []).some((category) => normalizeCategoryId(category) === activeCategoryId));
     }).sort(sortSeasonStandings);
 
     if (seasonTitle?.driverId) {
@@ -4955,7 +4963,7 @@ function computeStats({ drivers, teams, raceResults, selectedCategoryId, seasonT
     if (seasonTitle?.teamId) {
       constructorChampionTeamIds.add(String(seasonTitle.teamId));
     }
-    const constructorChampionDriverIds = new Set(normalizeIdList(seasonTitle?.constructorDriverIds));
+
 
     seasonDriverStats = seasonDriverStats.map((driver) => ({
       ...driver,
