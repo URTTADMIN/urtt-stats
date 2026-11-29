@@ -2836,24 +2836,28 @@ export default function URTTAdminPanel() {
 
     let isCurrent = true;
     async function loadPlayerProfile() {
-      const { data, error } = await supabase
-        .from("player_accounts")
-        .select(getPlayerProfileColumns(needsCollection))
-        .eq("id", storedPlayerId)
-        .maybeSingle();
-
-      if (!isCurrent) return;
-      if (error) {
-        if (error.code !== "42P01") console.error("Erreur profil joueur:", error);
+      let response;
+      let payload;
+      try {
+        response = await fetch(`/api/player-account?includeCollection=${needsCollection ? "1" : "0"}`, { credentials: "same-origin" });
+        payload = await response.json();
+      } catch (error) {
+        if (isCurrent) console.error("Erreur profil joueur:", error);
         return;
       }
 
-      if (!data) {
+      if (!isCurrent) return;
+      if (response.status === 401) {
         window.localStorage.removeItem(PLAYER_SESSION_STORAGE_KEY);
         playerProfileLoadStateRef.current = { metadataId: "", collectionId: "" };
         setPlayerProfile(null);
         return;
       }
+      if (!response.ok || !payload?.profile) {
+        console.error("Erreur profil joueur:", payload?.error || response.status);
+        return;
+      }
+      const data = payload.profile;
 
       const loadedProfile = mapPlayerProfileFromDb(data);
       if (!needsCollection) loadedProfile.cardCollection = readStoredCardCollection(loadedProfile.id);
@@ -2866,8 +2870,13 @@ export default function URTTAdminPanel() {
       writeStoredEasterEggIds(mergedProfile.id, unlockedEasterEggs);
       setPlayerProfile(mergedProfile);
       if (unlockedEasterEggs.length > loadedProfile.unlockedEasterEggs.length) {
-        supabase.from("player_accounts").update({ unlocked_easter_eggs: unlockedEasterEggs }).eq("id", mergedProfile.id).then(({ error: syncError }) => {
-          if (syncError && syncError.code !== "42703") console.error("Erreur synchro livre secret:", syncError);
+        fetch("/api/player-account", {
+          method: "PATCH",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ unlockedEasterEggs }),
+        }).then((syncResponse) => {
+          if (!syncResponse.ok) console.error("Erreur synchro livre secret:", syncResponse.status);
         });
       }
     }
@@ -4334,24 +4343,25 @@ export default function URTTAdminPanel() {
     setIsSavingPlayerAccount(true);
     const includeCollection = ["tgc-packs", "tgc-collection", "tgc-pokedex"].includes(publicPage)
       || new URLSearchParams(window.location.search).get("lab") === "cards";
-    const { data, error } = await supabase
-      .from("player_accounts")
-      .insert({ pseudo, discord_name: discordName, access_code: accessCode, last_seen_at: new Date().toISOString() })
-      .select(getPlayerProfileColumns(includeCollection))
-      .single();
-    setIsSavingPlayerAccount(false);
-
-    if (error) {
+    let response;
+    let payload;
+    try {
+      response = await fetch("/api/player-account", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "signup", pseudo, discordName, accessCode, includeCollection }),
+      });
+      payload = await response.json();
+    } catch (error) {
       console.error("Erreur profil joueur:", error);
-      const message = error.code === "42P01"
-        ? "La table player_accounts n'existe pas encore. Lance la commande SQL fournie par Codex."
-        : error.code === "23505"
-          ? "Ce pseudo est déjà utilisé."
-          : "Impossible d'enregistrer le profil joueur.";
-      return { ok: false, message };
+      setIsSavingPlayerAccount(false);
+      return { ok: false, message: "Impossible de joindre le service de compte." };
     }
+    setIsSavingPlayerAccount(false);
+    if (!response.ok || !payload?.profile) return { ok: false, message: payload?.error || "Impossible d'enregistrer le profil joueur." };
 
-    const dbProfile = mapPlayerProfileFromDb(data);
+    const dbProfile = mapPlayerProfileFromDb(payload.profile);
     const savedProfile = mergeStoredEasterEggsIntoProfile(dbProfile);
     const unlockedEasterEggs = savedProfile.unlockedEasterEggs;
     window.localStorage.setItem(PLAYER_SESSION_STORAGE_KEY, String(savedProfile.id));
@@ -4372,16 +4382,24 @@ export default function URTTAdminPanel() {
     setIsSavingPlayerAccount(true);
     const includeCollection = ["tgc-packs", "tgc-collection", "tgc-pokedex"].includes(publicPage)
       || new URLSearchParams(window.location.search).get("lab") === "cards";
-    const { data, error } = await supabase
-      .from("player_accounts")
-      .select(getPlayerProfileColumns(includeCollection))
-      .eq("pseudo", safePseudo)
-      .eq("access_code", safeAccessCode)
-      .maybeSingle();
+    let response;
+    let payload;
+    try {
+      response = await fetch("/api/player-account", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login", pseudo: safePseudo, accessCode: safeAccessCode, includeCollection }),
+      });
+      payload = await response.json();
+    } catch (error) {
+      console.error("Erreur connexion joueur:", error);
+      setIsSavingPlayerAccount(false);
+      return { ok: false, message: "Impossible de joindre le service de compte." };
+    }
     setIsSavingPlayerAccount(false);
-    if (error) return { ok: false, message: error.code === "42P01" ? "La table player_accounts n'existe pas encore. Lance la commande SQL fournie par Codex." : "Impossible de connecter le compte joueur." };
-    if (!data) return { ok: false, message: "Pseudo ou code secret incorrect." };
-    const dbProfile = mapPlayerProfileFromDb(data);
+    if (!response.ok || !payload?.profile) return { ok: false, message: payload?.error || "Impossible de connecter le compte joueur." };
+    const dbProfile = mapPlayerProfileFromDb(payload.profile);
     if (!includeCollection) dbProfile.cardCollection = readStoredCardCollection(dbProfile.id);
     const savedProfile = mergeStoredEasterEggsIntoProfile(dbProfile);
     const unlockedEasterEggs = savedProfile.unlockedEasterEggs;
@@ -4389,8 +4407,13 @@ export default function URTTAdminPanel() {
     playerProfileLoadStateRef.current = { metadataId: savedProfile.id, collectionId: includeCollection ? savedProfile.id : "" };
     writeStoredEasterEggIds(savedProfile.id, unlockedEasterEggs);
     if (unlockedEasterEggs.length > dbProfile.unlockedEasterEggs.length) {
-      supabase.from("player_accounts").update({ unlocked_easter_eggs: unlockedEasterEggs }).eq("id", savedProfile.id).then(({ error: syncError }) => {
-        if (syncError && syncError.code !== "42703") console.error("Erreur synchro livre secret:", syncError);
+      fetch("/api/player-account", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unlockedEasterEggs }),
+      }).then((syncResponse) => {
+        if (!syncResponse.ok) console.error("Erreur synchro livre secret:", syncResponse.status);
       });
     }
     setPlayerProfile(savedProfile);
@@ -4402,6 +4425,12 @@ export default function URTTAdminPanel() {
     window.localStorage.removeItem(PLAYER_SESSION_STORAGE_KEY);
     playerProfileLoadStateRef.current = { metadataId: "", collectionId: "" };
     setPlayerProfile(null);
+    fetch("/api/player-account", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "logout" }),
+    }).catch((error) => console.error("Erreur fermeture session joueur:", error));
   }
 
   async function syncPlayerEasterEggs(eggIds) {
@@ -4410,17 +4439,22 @@ export default function URTTAdminPanel() {
     setPlayerProfile((current) => current ? { ...current, unlockedEasterEggs } : current);
     setPlayerAccounts((current) => current.map((account) => idsEqual(account.id, playerProfile.id) ? { ...account, unlockedEasterEggs } : account));
 
-    const { error } = await supabase
-      .from("player_accounts")
-      .update({ unlocked_easter_eggs: unlockedEasterEggs })
-      .eq("id", playerProfile.id);
-
-    if (error) {
+    try {
+      const response = await fetch("/api/player-account", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unlockedEasterEggs }),
+      });
+      if (!response.ok) {
+        console.error("Erreur synchro livre secret:", await response.text());
+        return false;
+      }
+      return true;
+    } catch (error) {
       console.error("Erreur synchro livre secret:", error);
       return false;
     }
-
-    return true;
   }
 
   async function savePlayerTcgState(playerId, cards = [], stock = null) {
@@ -4428,16 +4462,22 @@ export default function URTTAdminPanel() {
     if (!targetId) return { ok: false, message: "Compte joueur introuvable." };
     const normalizedCards = normalizeCardCollection(cards);
     const normalizedStock = { ...normalizeCardPackStock(stock), stockSyncedAt: Math.max(Number(stock?.stockSyncedAt) || 0, Date.now()) };
-    const { data: updatedAccount, error } = await supabase
-      .from("player_accounts")
-      .update({ card_collection: normalizedCards, card_pack_stock: normalizedStock, last_seen_at: new Date().toISOString() })
-      .eq("id", targetId)
-      .select("id")
-      .maybeSingle();
-
-    if (error || !updatedAccount) {
+    let response;
+    try {
+      response = await fetch("/api/player-tcg-state", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardCollection: normalizedCards, cardPackStock: normalizedStock }),
+      });
+    } catch (error) {
       console.error("Erreur sauvegarde TCG joueur:", error);
-      return { ok: false, message: error?.code === "42P01" ? "La table player_accounts n'existe pas encore." : error ? "Impossible de sauvegarder les données TCG." : "Supabase n’a confirmé aucune sauvegarde. Vérifie ta connexion et réessaie." };
+      return { ok: false, message: "Impossible de joindre le service TCG." };
+    }
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      console.error("Erreur sauvegarde TCG joueur:", result?.error || response.status);
+      return { ok: false, message: result?.error || "Impossible de sauvegarder les données TCG." };
     }
 
     setPlayerAccounts((current) => current.map((account) => idsEqual(account.id, targetId) ? { ...account, cardCollection: normalizedCards, cardPackStock: normalizedStock } : account));
