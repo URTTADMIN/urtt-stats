@@ -101,6 +101,8 @@
 .urtt-christmas-garland { position: fixed; top: 0; left: 50%; right: auto; width: 100vw; transform: translateX(-50%); z-index: 9999; height: 8px; padding: 0; overflow: hidden; color: transparent; font-size: 0; background: linear-gradient(90deg,#0f3324,#17462f 50%,#0f3324) !important; border: 0; border-bottom: 1px solid rgba(220,190,105,.44); box-shadow: 0 2px 8px rgba(7,35,23,.28); pointer-events: none; }
 body.urtt-christmas-active { background: radial-gradient(ellipse at top, #133a2b 0%, #0b1020 56%, #160d14 100%) !important; }
 body.urtt-christmas-active .urtt-public-page { background: radial-gradient(circle at 12% 0%,rgba(29,113,63,.42),transparent 31%),radial-gradient(circle at 90% 94%,rgba(140,27,43,.32),transparent 35%),linear-gradient(135deg,#0d241a,#142034 52%,#25131a) !important; }
+body.urtt-christmas-active .urtt-public-topbar { margin-left: -281px !important; margin-right: -43px !important; padding-left: 281px !important; padding-right: 43px !important; }
+body.urtt-christmas-active .urtt-public-sidebar { z-index: 61; }
 body.urtt-christmas-active .urtt-public-spotlight { background: linear-gradient(112deg,#123a27 0%,#1d6038 55%,#731d2c 100%) !important; border-color: rgba(233,201,108,.65) !important; box-shadow: inset 0 1px rgba(255,255,255,.1), 0 12px 30px rgba(0,0,0,.18); }
 body.urtt-christmas-active .urtt-public-spotlight button { background: linear-gradient(135deg,#b32636,#821d2b) !important; border: 1px solid #f0d27c !important; color: #fff6df !important; }
 body.urtt-christmas-active .urtt-public-app { background: linear-gradient(135deg,rgba(11,48,31,.91),rgba(23,31,39,.92) 54%,rgba(62,20,27,.9)) !important; }
@@ -121,6 +123,8 @@ body.urtt-christmas-active .urtt-public-side-nav-button-active { box-shadow: ins
 body.urtt-christmas-active .urtt-card,
 body.urtt-christmas-active .urtt-stat-card { border-color: rgba(230,199,111,.24) !important; }
 @media (max-width: 760px) {
+  body.urtt-christmas-active .urtt-public-topbar { margin: 0 -12px !important; padding: 9px 12px !important; }
+  body.urtt-christmas-active .urtt-public-sidebar { z-index: auto; }
   .urtt-christmas-grid { grid-template-columns: 1fr; }
   .urtt-christmas-advent { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 7px; }
   .urtt-christmas-door { min-height: 70px; }
