@@ -6552,7 +6552,7 @@ function TcgReminderControl({ compact = false }) {
       && "Notification" in window;
     setSupported(canPush);
     let active = true;
-    fetch("/api/tcg-push-config")
+    fetch("/api/tcg-push-subscriptions?action=config")
       .then(async (response) => response.ok ? response.json() : null)
       .then((config) => { if (active) setPublicKey(config?.publicKey || ""); })
       .catch(() => {})
