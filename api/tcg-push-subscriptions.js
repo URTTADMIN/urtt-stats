@@ -46,10 +46,31 @@ function getBody(request) {
   }
 }
 
+async function sendPushConfig(response) {
+  const publicKey = process.env.WEB_PUSH_PUBLIC_KEY;
+  const privateKey = process.env.WEB_PUSH_PRIVATE_KEY;
+  const { url, serviceKey } = getSupabaseConfig();
+  const cronSecret = process.env.CRON_SECRET;
+  if (!publicKey || !privateKey || !url || !serviceKey || !cronSecret) {
+    return json(response, 503, { error: "Push notifications are not configured" });
+  }
+  try {
+    const headers = { apikey: serviceKey };
+    if (!serviceKey.startsWith("sb_secret_")) headers.Authorization = `Bearer ${serviceKey}`;
+    const result = await fetch(`${url}${TABLE_URL}?select=id&limit=1`, { headers });
+    if (!result.ok) return json(response, 503, { error: "Push subscription storage is not configured" });
+  } catch {
+    return json(response, 503, { error: "Push subscription storage is not available" });
+  }
+  response.setHeader("Cache-Control", "no-store");
+  return json(response, 200, { publicKey });
+}
+
 export default async function handler(request, response) {
+  if (request.method === "GET" && request.query?.action === "config") return sendPushConfig(response);
   if (!isSameOrigin(request)) return json(response, 403, { error: "Origin not allowed" });
   if (!["POST", "DELETE"].includes(request.method)) {
-    response.setHeader("Allow", "POST, DELETE");
+    response.setHeader("Allow", "GET, POST, DELETE");
     return json(response, 405, { error: "Method not allowed" });
   }
 
