@@ -2839,7 +2839,7 @@ export default function URTTAdminPanel() {
       let response;
       let payload;
       try {
-        response = await fetch(`/api/player-account?includeCollection=${needsCollection ? "1" : "0"}`, { credentials: "same-origin" });
+        response = await fetch(`/api/player?action=session&includeCollection=${needsCollection ? "1" : "0"}`, { credentials: "same-origin" });
         payload = await response.json();
       } catch (error) {
         if (isCurrent) console.error("Erreur profil joueur:", error);
@@ -2870,11 +2870,11 @@ export default function URTTAdminPanel() {
       writeStoredEasterEggIds(mergedProfile.id, unlockedEasterEggs);
       setPlayerProfile(mergedProfile);
       if (unlockedEasterEggs.length > loadedProfile.unlockedEasterEggs.length) {
-        fetch("/api/player-account", {
+        fetch("/api/player", {
           method: "PATCH",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ unlockedEasterEggs }),
+          body: JSON.stringify({ action: "easter-eggs", unlockedEasterEggs }),
         }).then((syncResponse) => {
           if (!syncResponse.ok) console.error("Erreur synchro livre secret:", syncResponse.status);
         });
@@ -4346,7 +4346,7 @@ export default function URTTAdminPanel() {
     let response;
     let payload;
     try {
-      response = await fetch("/api/player-account", {
+      response = await fetch("/api/player", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -4385,7 +4385,7 @@ export default function URTTAdminPanel() {
     let response;
     let payload;
     try {
-      response = await fetch("/api/player-account", {
+      response = await fetch("/api/player", {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -4407,11 +4407,11 @@ export default function URTTAdminPanel() {
     playerProfileLoadStateRef.current = { metadataId: savedProfile.id, collectionId: includeCollection ? savedProfile.id : "" };
     writeStoredEasterEggIds(savedProfile.id, unlockedEasterEggs);
     if (unlockedEasterEggs.length > dbProfile.unlockedEasterEggs.length) {
-      fetch("/api/player-account", {
+      fetch("/api/player", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unlockedEasterEggs }),
+        body: JSON.stringify({ action: "easter-eggs", unlockedEasterEggs }),
       }).then((syncResponse) => {
         if (!syncResponse.ok) console.error("Erreur synchro livre secret:", syncResponse.status);
       });
@@ -4425,7 +4425,7 @@ export default function URTTAdminPanel() {
     window.localStorage.removeItem(PLAYER_SESSION_STORAGE_KEY);
     playerProfileLoadStateRef.current = { metadataId: "", collectionId: "" };
     setPlayerProfile(null);
-    fetch("/api/player-account", {
+    fetch("/api/player", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -4440,11 +4440,11 @@ export default function URTTAdminPanel() {
     setPlayerAccounts((current) => current.map((account) => idsEqual(account.id, playerProfile.id) ? { ...account, unlockedEasterEggs } : account));
 
     try {
-      const response = await fetch("/api/player-account", {
+      const response = await fetch("/api/player", {
         method: "PATCH",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ unlockedEasterEggs }),
+        body: JSON.stringify({ action: "easter-eggs", unlockedEasterEggs }),
       });
       if (!response.ok) {
         console.error("Erreur synchro livre secret:", await response.text());
@@ -4464,7 +4464,7 @@ export default function URTTAdminPanel() {
     const normalizedStock = { ...normalizeCardPackStock(stock), stockSyncedAt: Math.max(Number(stock?.stockSyncedAt) || 0, Date.now()) };
     let response;
     try {
-      response = await fetch("/api/player-tcg-state", {
+      response = await fetch("/api/player", {
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
@@ -6121,7 +6121,7 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
     let refreshedStock = normalizeCardPackStock(packStock);
     if (playerCardAccountId) {
       try {
-        const response = await fetch("/api/player-tcg-state", { credentials: "same-origin" });
+        const response = await fetch("/api/player?action=tcg", { credentials: "same-origin" });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           setCardSyncStatus(data?.error || "Impossible de vérifier le stock de packs. Réessaie avant d’ouvrir un pack.");
