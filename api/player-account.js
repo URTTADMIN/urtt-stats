@@ -15,7 +15,7 @@ function json(response, status, body) {
 }
 
 function wantsCollection(request) {
-  return request.query?.includeCollection === "1";
+  return request.query?.includeCollection === "1" || request.body?.includeCollection === true;
 }
 
 function cleanEasterEggs(value) {
