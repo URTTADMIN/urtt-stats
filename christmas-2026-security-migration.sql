@@ -36,6 +36,7 @@ create index if not exists player_auth_attempts_lookup_idx
 alter table public.player_auth_attempts enable row level security;
 revoke all on public.player_auth_attempts from anon, authenticated;
 grant all on public.player_auth_attempts to service_role;
+grant usage, select on sequence public.player_auth_attempts_id_seq to service_role;
 
 alter table public.player_accounts enable row level security;
 drop policy if exists "Public can create player accounts" on public.player_accounts;
