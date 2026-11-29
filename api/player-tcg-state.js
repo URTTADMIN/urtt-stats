@@ -55,22 +55,30 @@ export default async function handler(request, response) {
 
     const { data: account, error: readError } = await supabase
       .from("player_accounts")
-      .select("card_collection")
+      .select("card_collection,card_pack_stock")
       .eq("id", accountId)
       .maybeSingle();
     if (readError || !account) return json(response, 503, { error: "Could not verify current TCG state" });
 
-    const currentCards = Array.isArray(account.card_collection) ? account.card_collection : [];
+    let currentCards = Array.isArray(account.card_collection) ? account.card_collection : [];
+    let cardCollection = incomingCards;
+    const currentStock = account.card_pack_stock || {};
+    const latestObtainedAt = incomingCards.reduce((latest, card) => Math.max(latest, Number(card?.obtainedAtMs) || 0), 0);
+    const resetAt = Number(currentStock.cardCollectionResetAt) || 0;
+    if (resetAt > (Number(incomingStock.cardCollectionResetAt) || 0) && resetAt > latestObtainedAt) {
+      cardCollection = [];
+      incomingStock.cardCollectionResetAt = resetAt;
+    }
     const currentEventCards = currentCards.filter(isEventCard);
     const currentEventKeys = new Set(currentEventCards.map(eventCardKey));
-    const submittedEventCards = incomingCards.filter(isEventCard);
+    const submittedEventCards = cardCollection.filter(isEventCard);
     if (submittedEventCards.some((card) => !currentEventKeys.has(eventCardKey(card)))) {
       return json(response, 403, { error: "Event cards can only be granted by the event service" });
     }
 
     const submittedKeys = new Set(submittedEventCards.map(eventCardKey));
     const preservedCards = currentEventCards.filter((card) => !submittedKeys.has(eventCardKey(card)));
-    const cardCollection = [...incomingCards, ...preservedCards];
+    cardCollection = [...cardCollection, ...preservedCards];
 
     const { error } = await supabase
       .from("player_accounts")
