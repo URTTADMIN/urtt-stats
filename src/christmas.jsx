@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabaseClient";
 
 export const CHRISTMAS_EVENT_ID = "URTT_CHRISTMAS_2026";
+const ADVENT_SESSION_STORAGE_KEY = "urtt-christmas-advent-session";
 export const DEFAULT_APPEARANCE = {
   activeTheme: "classic",
   snowEnabled: true,
@@ -12,10 +13,43 @@ export const DEFAULT_APPEARANCE = {
   endAt: "2026-12-31T23:59:59+01:00",
 };
 
-async function callEventApi(action, { method = "GET", body = null, playerAccountId = null } = {}) {
+const ADVENT_DAYS = [
+  { day: 1, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour commencer décembre." },
+  { day: 2, kind: "message", title: "Un mot de Noël", description: "Toute l’équipe URTT te souhaite un mois de décembre rempli de belles courses et de bonnes surprises !" },
+  { day: 3, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
+  { day: 4, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
+  { day: 5, kind: "arekcoins", amount: 150, title: "150 AREKCOINS", description: "De quoi faire grandir ta réserve." },
+  { day: 6, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
+  { day: 7, kind: "preview", title: "Avant-première Christmas", description: "La carte URTT Christmas 2026 est dévoilée en avant-première ! Elle sera aussi distribuée aux participants valides de la tombola le 24 décembre." },
+  { day: 8, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
+  { day: 9, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
+  { day: 10, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
+  { day: 11, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
+  { day: 12, kind: "arekcoins", amount: 200, title: "200 AREKCOINS", description: "Un bonus spécial pour la mi-décembre." },
+  { day: 13, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
+  { day: 14, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
+  { day: 15, kind: "badge", title: "Badge Esprit de Noël", description: "Tu débloques le badge Esprit de Noël, affiché sur ce calendrier jusqu’à la fin de l’événement." },
+  { day: 16, kind: "arekcoins", amount: 150, title: "150 AREKCOINS", description: "De quoi faire grandir ta réserve." },
+  { day: 17, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
+  { day: 18, kind: "xmas_card", title: "Carte événementielle", description: "La carte URTT Christmas 2026 rejoint ta collection !" },
+  { day: 19, kind: "message", title: "Un peu de magie", description: "Plus que quelques jours avant Noël : bonne chance pour tes prochaines courses et tes prochains tirages !" },
+  { day: 20, kind: "arekcoins", amount: 250, title: "250 AREKCOINS", description: "Un beau bonus avant la dernière ligne droite." },
+  { day: 21, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
+  { day: 22, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
+  { day: 23, kind: "arekcoins", amount: 300, title: "300 AREKCOINS", description: "Un généreux bonus à la veille du réveillon." },
+  { day: 24, kind: "combo", packs: 3, amount: 500, title: "Joyeux Noël !", description: "3 packs TCG et 500 AREKCOINS t’attendent pour célébrer Noël." },
+];
+
+function getParisCalendarDate(timestamp) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(timestamp);
+  return Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, Number(part.value)]));
+}
+
+async function callEventApi(action, { method = "GET", body = null, playerAccountId = null, playerSessionToken = "" } = {}) {
   const { data } = await supabase.auth.getSession();
   const headers = { "Content-Type": "application/json" };
   if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
+  if (playerSessionToken) headers["X-URTT-Player-Session"] = playerSessionToken;
   const url = new URL("/api/public-data", window.location.origin);
   url.searchParams.set("resource", "christmas");
   if (method === "GET") {
@@ -79,6 +113,13 @@ function getCountdown(target) {
 export function ChristmasPublicPage({ playerProfile }) {
   const { data, entry, busy, error, join, refresh } = useChristmasEvent(playerProfile?.id);
   const [now, setNow] = useState(Date.now());
+  const [adventClaims, setAdventClaims] = useState({ playerId: "", days: [] });
+  const [openedDay, setOpenedDay] = useState(null);
+  const [claimingDay, setClaimingDay] = useState(0);
+  const [adventError, setAdventError] = useState("");
+  const [adventAccessCode, setAdventAccessCode] = useState("");
+  const [playerSessionToken, setPlayerSessionToken] = useState(() => window.sessionStorage.getItem(ADVENT_SESSION_STORAGE_KEY) || "");
+  const claimedDays = String(adventClaims.playerId) === String(playerProfile?.id || "") ? adventClaims.days : [];
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -86,7 +127,49 @@ export function ChristmasPublicPage({ playerProfile }) {
   const event = data?.event;
   const nextDate = event?.registrationOpenAt || "2026-12-01T00:00:00+01:00";
   const registrationOpen = Boolean(event?.registrationEnabled && now >= Date.parse(event.registrationOpenAt) && now < Date.parse(event.registrationCloseAt));
-  const days = Array.from({ length: 24 }, (_, index) => index + 1);
+  const parisDate = getParisCalendarDate(now);
+  const currentAdventDay = parisDate.year === 2026 && parisDate.month === 12 ? parisDate.day : 0;
+
+  useEffect(() => {
+    if (!playerProfile?.id || !playerSessionToken) return undefined;
+    let active = true;
+    callEventApi("advent-status", { playerAccountId: playerProfile.id, playerSessionToken })
+      .then((result) => { if (active) setAdventClaims({ playerId: String(playerProfile.id), days: (result.claimedDays || []).map(Number) }); })
+      .catch((cause) => {
+        if (!active) return;
+        if (cause.message.includes("Vérifie ton compte")) {
+          window.sessionStorage.removeItem(ADVENT_SESSION_STORAGE_KEY);
+          setPlayerSessionToken("");
+        }
+        setAdventError(cause.message);
+      });
+    return () => { active = false; };
+  }, [playerProfile?.id, playerSessionToken]);
+
+  const verifyAdventAccount = async () => {
+    if (!playerProfile?.id || !adventAccessCode.trim()) return;
+    setClaimingDay(-1); setAdventError("");
+    try {
+      const result = await callEventApi("advent-session", { method: "POST", body: { accessCode: adventAccessCode }, playerAccountId: playerProfile.id });
+      window.sessionStorage.setItem(ADVENT_SESSION_STORAGE_KEY, result.playerSessionToken);
+      setPlayerSessionToken(result.playerSessionToken);
+      setAdventAccessCode("");
+      const status = await callEventApi("advent-status", { playerAccountId: playerProfile.id, playerSessionToken: result.playerSessionToken });
+      setAdventClaims({ playerId: String(playerProfile.id), days: (status.claimedDays || []).map(Number) });
+    } catch (cause) { setAdventError(cause.message); }
+    finally { setClaimingDay(0); }
+  };
+
+  const claimAdventDay = async (day) => {
+    if (!playerProfile?.id || claimingDay) return;
+    setClaimingDay(day); setAdventError("");
+    try {
+      const result = await callEventApi("advent-claim", { method: "POST", body: { day }, playerAccountId: playerProfile.id, playerSessionToken });
+      setAdventClaims((current) => ({ playerId: String(playerProfile.id), days: current.playerId === String(playerProfile.id) && current.days.includes(day) ? current.days : [...(current.playerId === String(playerProfile.id) ? current.days : []), day].sort((a, b) => a - b) }));
+      if (result.alreadyClaimed) setAdventError("Cette case a déjà été récupérée sur ton compte.");
+    } catch (cause) { setAdventError(cause.message); }
+    finally { setClaimingDay(0); }
+  };
 
   return (
     <section className="urtt-christmas-page">
@@ -98,9 +181,32 @@ export function ChristmasPublicPage({ playerProfile }) {
         <div className="urtt-christmas-metrics"><span><strong>{data?.participantsCount ?? "—"}</strong> participants</span><span><strong>24</strong> jours de Noël</span><span><strong>5</strong> gagnants</span></div>
       </header>
 
-      <div className="urtt-christmas-advent" aria-label="Calendrier de décembre">
-        {days.map((day) => <span key={day} className={day === new Date(now).getDate() && new Date(now).getMonth() === 11 ? "is-today" : ""}>{day}</span>)}
-      </div>
+      <section className="urtt-christmas-advent-section" aria-label="Calendrier de l’Avent">
+        <div className="urtt-christmas-advent-heading"><div><span className="urtt-christmas-eyebrow">DU 1ER AU 24 DÉCEMBRE</span><h2>Le calendrier de l’Avent</h2></div>{claimedDays.includes(15) && <span className="urtt-christmas-badge">🎄 Esprit de Noël</span>}</div>
+        <div className="urtt-christmas-advent" aria-label="Cases du calendrier de l’Avent">
+          {ADVENT_DAYS.map(({ day }) => {
+            const unlocked = day <= currentAdventDay;
+            const claimed = claimedDays.includes(day);
+            return <button key={day} type="button" className={`urtt-christmas-door${day === currentAdventDay ? " is-today" : ""}${claimed ? " is-opened" : ""}${!unlocked ? " is-locked" : ""}`} disabled={!unlocked} onClick={() => { setAdventError(""); setOpenedDay(day); }} aria-label={`Case ${day}${claimed ? ", déjà ouverte" : unlocked ? ", ouvrir" : ", verrouillée"}`}>
+              <span className="urtt-christmas-door-number">{day}</span><span className="urtt-christmas-door-state">{claimed ? "✓" : unlocked ? "Ouvrir" : "🔒"}</span>
+            </button>;
+          })}
+        </div>
+        {!playerProfile?.id && <p className="urtt-christmas-muted">Connecte-toi pour récupérer les récompenses et retrouver tes cases ouvertes sur tes appareils.</p>}
+        {adventError && !openedDay && <p className="urtt-christmas-error" role="alert">{adventError}</p>}
+      </section>
+
+      {openedDay && (() => {
+        const content = ADVENT_DAYS[openedDay - 1];
+        const claimed = claimedDays.includes(openedDay);
+        return <div className="urtt-christmas-modal-backdrop" role="presentation" onClick={() => setOpenedDay(null)}><section className="urtt-christmas-door-modal" role="dialog" aria-modal="true" aria-labelledby="urtt-christmas-door-title" onClick={(clickEvent) => clickEvent.stopPropagation()}>
+          <button type="button" className="urtt-christmas-modal-close" onClick={() => setOpenedDay(null)} aria-label="Fermer">×</button>
+          <span className="urtt-christmas-eyebrow">CASE {openedDay} · DÉCEMBRE 2026</span><div className="urtt-christmas-modal-icon">{content.kind === "arekcoins" || content.kind === "combo" ? "🪙" : content.kind === "packs" ? "🎁" : content.kind === "xmas_card" || content.kind === "preview" ? "✨" : content.kind === "badge" ? "🎄" : "💌"}</div>
+          <h2 id="urtt-christmas-door-title">{content.title}</h2><p>{content.description}</p>
+          {claimed ? <p className="urtt-christmas-success" role="status">✓ Case déjà récupérée sur ton compte</p> : !playerProfile?.id ? <p className="urtt-christmas-muted">Connecte-toi à ton compte joueur pour récupérer cette récompense.</p> : !playerSessionToken ? <div className="urtt-christmas-verify"><label htmlFor="urtt-christmas-access-code">Code secret de ton compte joueur</label><input id="urtt-christmas-access-code" type="password" autoComplete="current-password" value={adventAccessCode} onChange={(event) => setAdventAccessCode(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") verifyAdventAccount(); }} /><button type="button" className="urtt-christmas-button" disabled={claimingDay === -1 || adventAccessCode.trim().length < 4} onClick={verifyAdventAccount}>{claimingDay === -1 ? "Vérification…" : "Vérifier mon compte"}</button></div> : <button type="button" className="urtt-christmas-button" disabled={claimingDay === openedDay} onClick={() => claimAdventDay(openedDay)}>{claimingDay === openedDay ? "Ouverture…" : "Ouvrir ma case"}</button>}
+          {adventError && <p className="urtt-christmas-error" role="alert">{adventError}</p>}
+        </section></div>;
+      })()}
 
       <div className="urtt-christmas-grid">
         <article className="urtt-christmas-panel">

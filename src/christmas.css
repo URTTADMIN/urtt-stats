@@ -33,9 +33,31 @@
 .urtt-christmas-metrics { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
 .urtt-christmas-metrics span { padding: 8px 13px; border: 1px solid rgba(255,255,255,.15); border-radius: 99px; background: rgba(0,0,0,.18); color: #e5e7eb; }
 .urtt-christmas-metrics strong { color: #f7d978; }
-.urtt-christmas-advent { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 7px; padding: 14px; border: 1px solid rgba(248, 199, 47, .22); border-radius: 18px; background: rgba(8, 34, 27, .65); }
-.urtt-christmas-advent span { display: grid; place-items: center; min-height: 38px; border: 1px solid rgba(236, 211, 146, .2); border-radius: 10px; color: #e7e1cc; background: linear-gradient(145deg, rgba(31, 92, 61, .64), rgba(26, 36, 34, .84)); font-weight: 800; }
-.urtt-christmas-advent .is-today { border-color: #f4d46b; color: #fff2bd; box-shadow: 0 0 16px rgba(244, 212, 107, .28); }
+.urtt-christmas-advent-section { display: grid; gap: 12px; padding: clamp(14px, 2vw, 22px); border: 1px solid rgba(225, 194, 103, .32); border-radius: 20px; background: linear-gradient(135deg, rgba(7, 45, 31, .9), rgba(15, 31, 27, .94) 58%, rgba(52, 17, 25, .88)); box-shadow: inset 0 1px rgba(255,255,255,.06), 0 14px 38px rgba(0,0,0,.15); }
+.urtt-christmas-advent-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.urtt-christmas-advent-heading h2 { margin: 5px 0 0; color: #fff5d9; font-size: clamp(20px, 3vw, 28px); }
+.urtt-christmas-badge { padding: 8px 12px; border: 1px solid rgba(244, 212, 107, .5); border-radius: 999px; color: #fff0b7; background: rgba(173, 45, 53, .25); font-size: 12px; font-weight: 900; }
+.urtt-christmas-advent { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 9px; }
+.urtt-christmas-door { position: relative; display: grid; align-content: center; justify-items: center; gap: 7px; min-width: 0; min-height: 82px; overflow: hidden; border: 1px solid rgba(239, 210, 134, .38); border-radius: 12px 12px 16px 16px; color: #fff5d8; background: linear-gradient(145deg, #22633e, #16452f 58%, #102a22); box-shadow: inset 0 1px rgba(255,255,255,.16), 0 5px 12px rgba(0,0,0,.2); font: inherit; cursor: pointer; transition: transform .16s ease, border-color .16s ease, filter .16s ease, box-shadow .16s ease; }
+.urtt-christmas-door::before { content: ""; position: absolute; inset: 5px; border: 1px solid rgba(239,210,134,.15); border-radius: 8px 8px 12px 12px; pointer-events: none; }
+.urtt-christmas-door:hover:not(:disabled) { transform: translateY(-3px); border-color: #f4d46b; filter: brightness(1.12); box-shadow: 0 8px 20px rgba(0,0,0,.28), 0 0 17px rgba(244,212,107,.16); }
+.urtt-christmas-door-number { color: #fff2c4; font-size: clamp(20px, 2.5vw, 27px); font-weight: 950; line-height: 1; text-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.urtt-christmas-door-state { color: #d6e5d7; font-size: 10px; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
+.urtt-christmas-door.is-today { border-color: #ffe27a; box-shadow: 0 0 0 2px rgba(244,212,107,.28), 0 0 22px rgba(244,212,107,.22); }
+.urtt-christmas-door.is-opened { background: linear-gradient(145deg, #8a6c2d, #584321 58%, #382b1c); border-color: rgba(255,226,122,.72); }
+.urtt-christmas-door.is-locked { color: #8d9b90; background: linear-gradient(145deg, #273a32, #1b2724); border-color: rgba(205,214,203,.12); cursor: not-allowed; box-shadow: inset 0 1px rgba(255,255,255,.03); }
+.urtt-christmas-door.is-locked .urtt-christmas-door-number,.urtt-christmas-door.is-locked .urtt-christmas-door-state { color: #99a49c; }
+.urtt-christmas-door:focus-visible { outline: 3px solid #ffe27a; outline-offset: 2px; }
+.urtt-christmas-modal-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(2, 10, 7, .76); backdrop-filter: blur(6px); }
+.urtt-christmas-door-modal { position: relative; width: min(100%, 430px); padding: 30px 24px 24px; border: 1px solid rgba(245,207,110,.58); border-radius: 22px; color: #fff8e8; text-align: center; background: radial-gradient(circle at 50% 0%,rgba(39,119,67,.38),transparent 48%),linear-gradient(145deg,#112c20,#121b1b 62%,#39151d); box-shadow: 0 24px 80px rgba(0,0,0,.55),0 0 32px rgba(239,199,92,.12); }
+.urtt-christmas-modal-close { position: absolute; top: 9px; right: 11px; width: 34px; height: 34px; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; color: #fff8e8; background: rgba(0,0,0,.2); font-size: 22px; cursor: pointer; }
+.urtt-christmas-modal-icon { margin: 14px 0 4px; font-size: 42px; }
+.urtt-christmas-door-modal h2 { margin: 8px 0; color: #fff1c5; }
+.urtt-christmas-door-modal p { color: #e1e8df; line-height: 1.55; }
+.urtt-christmas-verify { display: grid; gap: 9px; margin-top: 16px; text-align: left; }
+.urtt-christmas-verify label { color: #f4d991; font-size: 12px; font-weight: 800; }
+.urtt-christmas-verify input { min-height: 42px; padding: 9px 12px; border: 1px solid rgba(245,207,110,.42); border-radius: 10px; color: #fff8e8; background: rgba(0,0,0,.26); font: inherit; }
+.urtt-christmas-verify button { justify-self: center; margin-top: 4px; }
 .urtt-christmas-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(250px, .75fr); gap: 16px; }
 .urtt-christmas-panel { padding: clamp(16px, 3vw, 24px); border: 1px solid rgba(236, 211, 146, .2); border-radius: 20px; background: linear-gradient(145deg, rgba(16, 36, 30, .96), rgba(19, 24, 31, .97)); color: #f5f5f4; box-shadow: 0 12px 36px rgba(0,0,0,.18); }
 .urtt-christmas-panel h2,.urtt-christmas-panel h3 { margin: 8px 0; color: #fff6dd; }
@@ -72,11 +94,13 @@
 .urtt-christmas-entry-list span { color: #aab5ac; font-size: 12px; }
 .urtt-christmas-entry-list label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .urtt-christmas-snow { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
-.urtt-christmas-garland { position: fixed; top: 0; left: 0; right: 0; z-index: 6; padding: 6px; text-align: center; color: #f0d57c; opacity: .74; text-shadow: 0 0 10px #f0d57c; pointer-events: none; }
+.urtt-christmas-garland { position: fixed; top: 0; left: 0; right: 0; z-index: 6; height: 7px; padding: 0; overflow: hidden; color: transparent; font-size: 0; background: repeating-linear-gradient(90deg,#174b31 0 32px,#b42d3a 32px 48px,#d5b85c 48px 54px,#174b31 54px 84px); box-shadow: 0 2px 10px rgba(7,35,23,.45); pointer-events: none; }
 .urtt-christmas-garland.is-animated { animation: urtt-garland-twinkle 3.6s ease-in-out infinite alternate; }
 @keyframes urtt-garland-twinkle { from { opacity: .48; filter: drop-shadow(0 0 2px #e7ca72); } to { opacity: .92; filter: drop-shadow(0 0 10px #e7ca72); } }
 body.urtt-christmas-active { background: radial-gradient(ellipse at top, #133a2b 0%, #0b1020 56%, #160d14 100%) !important; }
 body.urtt-christmas-active .urtt-public-page { background: radial-gradient(circle at 12% 0%,rgba(29,113,63,.42),transparent 31%),radial-gradient(circle at 90% 94%,rgba(140,27,43,.32),transparent 35%),linear-gradient(135deg,#0d241a,#142034 52%,#25131a) !important; }
+body.urtt-christmas-active .urtt-public-spotlight { background: linear-gradient(112deg,#123a27 0%,#1d6038 55%,#731d2c 100%) !important; border-color: rgba(233,201,108,.65) !important; box-shadow: inset 0 1px rgba(255,255,255,.1), 0 12px 30px rgba(0,0,0,.18); }
+body.urtt-christmas-active .urtt-public-spotlight button { background: linear-gradient(135deg,#b32636,#821d2b) !important; border: 1px solid #f0d27c !important; color: #fff6df !important; }
 body.urtt-christmas-active .urtt-public-app { background: linear-gradient(135deg,rgba(11,48,31,.91),rgba(23,31,39,.92) 54%,rgba(62,20,27,.9)) !important; }
 body.urtt-christmas-active .urtt-public-sidebar,
 body.urtt-christmas-active .urtt-public-topbar,
@@ -96,7 +120,10 @@ body.urtt-christmas-active .urtt-card,
 body.urtt-christmas-active .urtt-stat-card { border-color: rgba(230,199,111,.24) !important; }
 @media (max-width: 760px) {
   .urtt-christmas-grid { grid-template-columns: 1fr; }
-  .urtt-christmas-advent { grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .urtt-christmas-advent { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 7px; }
+  .urtt-christmas-door { min-height: 70px; }
+  .urtt-christmas-advent-heading { align-items: flex-start; }
+  .urtt-christmas-badge { max-width: 135px; text-align: center; }
   .urtt-christmas-winners { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .urtt-christmas-winner:last-child { grid-column: 1 / -1; }
   .urtt-christmas-entry-list > div { grid-template-columns: 1fr auto; }
