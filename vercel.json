@@ -3,11 +3,5 @@
   "crons": [
     { "path": "/api/tcg-daily-reminder", "schedule": "0 18 * * *" },
     { "path": "/api/tcg-daily-reminder", "schedule": "0 19 * * *" }
-  ],
-  "rewrites": [
-    { "source": "/api/twitch-auth-start", "destination": "/api/twitch-auth?mode=start" },
-    { "source": "/api/twitch-auth-callback", "destination": "/api/twitch-auth?mode=callback" },
-    { "source": "/api/twitch-auth-status", "destination": "/api/twitch-auth?mode=status" }
   ]
 }
-
