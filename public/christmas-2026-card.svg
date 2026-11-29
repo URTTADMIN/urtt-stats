@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" role="img" aria-labelledby="title desc">
+  <title id="title">URTT Christmas 2026</title>
+  <desc id="desc">Carte événementielle de Noël, avec sapins, neige et couleurs URTT.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#0b4b2c"/><stop offset=".53" stop-color="#172a25"/><stop offset="1" stop-color="#8f1729"/></linearGradient>
+    <linearGradient id="gold" x1="0" x2="1"><stop stop-color="#b78b32"/><stop offset=".48" stop-color="#fff0a4"/><stop offset="1" stop-color="#bd9138"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#f9e8a7" stop-opacity=".5"/><stop offset="1" stop-color="#f9e8a7" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="800" height="560" rx="34" fill="url(#bg)"/>
+  <circle cx="410" cy="235" r="230" fill="url(#glow)"/>
+  <path d="M0 430 Q170 360 330 430 T800 410 V560 H0Z" fill="#e8f3e9" fill-opacity=".92"/>
+  <path d="M-20 475 Q180 410 355 478 T820 458" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="9"/>
+  <g fill="#0a3b26" stroke="#e6c96d" stroke-width="4">
+    <path d="M150 380 236 232 322 380Z"/><path d="M172 312 236 191 300 312Z"/><path d="M190 245 236 153 282 245Z"/>
+    <path d="M490 380 580 220 670 380Z"/><path d="M514 307 580 184 646 307Z"/><path d="M534 239 580 145 626 239Z"/>
+  </g>
+  <g fill="#f2d77d"><circle cx="235" cy="154" r="11"/><circle cx="580" cy="146" r="11"/><circle cx="285" cy="322" r="7"/><circle cx="550" cy="299" r="7"/><circle cx="620" cy="330" r="7"/></g>
+  <g fill="#fff" opacity=".9"><circle cx="86" cy="90" r="5"/><circle cx="145" cy="130" r="4"/><circle cx="355" cy="82" r="6"/><circle cx="470" cy="120" r="4"/><circle cx="716" cy="92" r="5"/><circle cx="670" cy="160" r="3"/><circle cx="395" cy="174" r="4"/><circle cx="91" cy="210" r="3"/></g>
+  <rect x="28" y="28" width="744" height="504" rx="26" fill="none" stroke="url(#gold)" stroke-width="7"/>
+  <rect x="54" y="48" width="94" height="36" rx="18" fill="#0c261a" stroke="#f1d272" stroke-width="2"/><text x="101" y="72" fill="#ffe59a" font-family="Arial,sans-serif" font-weight="900" font-size="18" text-anchor="middle">XMAS</text>
+  <text x="400" y="408" fill="#10261b" font-family="Arial,sans-serif" font-size="24" font-weight="900" letter-spacing="3" text-anchor="middle">URTT</text>
+  <text x="400" y="457" fill="#153322" font-family="Arial,sans-serif" font-size="38" font-weight="900" text-anchor="middle">CHRISTMAS 2026</text>
+  <text x="400" y="490" fill="#71531a" font-family="Arial,sans-serif" font-size="16" font-weight="700" letter-spacing="4" text-anchor="middle">CHRISTMAS EDITION</text>
+</svg>
+

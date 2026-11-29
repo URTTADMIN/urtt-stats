@@ -1,8 +1,12 @@
 import { createClient } from "@supabase/supabase-js";
+import { handleChristmasEvent } from "../lib/christmas-event.js";
 
 const CACHE_CONTROL = "public, s-maxage=600, stale-while-revalidate=600";
 
 export default async function handler(_request, response) {
+  if (_request.query?.resource === "christmas") {
+    return handleChristmasEvent(_request, response);
+  }
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY;
 
@@ -44,3 +48,4 @@ export default async function handler(_request, response) {
   response.setHeader("Cache-Control", CACHE_CONTROL);
   return response.status(200).json({ ...data, errors });
 }
+

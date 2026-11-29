@@ -2,6 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "./supabaseClient";
 import { useRef } from "react";
+import { AppearanceAdminPanel, ChristmasBackdrop, ChristmasEventAdminPanel, ChristmasPublicPage, DEFAULT_APPEARANCE } from "./christmas";
+import "./christmas.css";
 
 const POINTS_SYSTEM = [30, 25, 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 const F2_SEASONS_3_AND_4_POINTS_SYSTEM = [20, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
@@ -100,6 +102,8 @@ const ADMIN_PAGE_OPTIONS = [
   { id: "race-awards", icon: "⚡", label: "Poles / MT" },
   { id: "permissions", icon: "🔐", label: "Permissions" },
   { id: "settings", icon: "⚙️", label: "Réglages" },
+  { id: "christmas-event", icon: "🎄", label: "Christmas 2026" },
+  { id: "appearance", icon: "🎨", label: "Apparence du site" },
 ];
 const ADMIN_PAGE_GROUPS = [
   { id: "overview", label: "Vue générale", icon: "🏠", pages: ["dashboard", "supabase", "search"] },
@@ -107,7 +111,7 @@ const ADMIN_PAGE_GROUPS = [
   { id: "calendar", label: "Gestion Calendrier", icon: "📅", pages: ["races", "planning", "editions", "offseason-lemans", "offseason-indy", "results"] },
   { id: "stats", label: "Statistique", icon: "📊", pages: ["race-awards", "championship-stats"] },
   { id: "fun", label: "Hors URTT / Fun", icon: "🎮", pages: ["card-generation", "channel-points", "easter-egg-admin"] },
-  { id: "administration", label: "Administration", icon: "🔐", pages: ["player-accounts", "feedback-requests", "permissions", "settings", "kolti"] },
+  { id: "administration", label: "Administration", icon: "🔐", pages: ["player-accounts", "feedback-requests", "permissions", "settings", "christmas-event", "appearance", "kolti"] },
 ];
 const ALL_ADMIN_PAGE_IDS = ADMIN_PAGE_OPTIONS.map((page) => page.id);
 const defaultAdminPermissions = { role: "owner", allowedCategories: ALL_CATEGORY_IDS, allowedPages: ALL_ADMIN_PAGE_IDS };
@@ -125,6 +129,7 @@ const PUBLIC_PAGE_OPTIONS = [
   { id: "tgc-packs", label: "Packs" },
   { id: "tgc-collection", label: "Collection" },
   { id: "tgc-pokedex", label: "Catalogue" },
+  { id: "christmas-2026", label: "Christmas 2026" },
   { id: "other-championships", label: "À venir" },
 ];
 const PUBLIC_NAV_GROUPS = [
@@ -133,6 +138,7 @@ const PUBLIC_NAV_GROUPS = [
   { id: "tgc", label: "URTT TCG", pages: ["tgc-packs", "tgc-collection", "tgc-pokedex"] },
   { id: "other", label: "Autre championnat", pages: ["other-championships"] },
   { id: "community", label: "Communautaire", pages: ["easter-eggs"] },
+  { id: "christmas", label: "Christmas 2026", pages: ["christmas-2026"] },
 ];
 const EASTER_EGG_BOOK = [
   { id: "kolti-s7", title: "Célébration annulée", hint: "Saison 7 · Classements · Kolti", unlockedText: "Kolti S7 : les confettis commencent, puis la célébration remonte et disparaît." },
@@ -158,14 +164,16 @@ const CARD_RARITY_PRESETS = [
 ];
 const CARD_SL_GRADIENT = "linear-gradient(135deg, #cc00ff 0%, #7c3aed 38%, #f8c72f 100%)";
 const CARD_SL_COLOR = "#f8c72f";
-const CARD_COLLECTION_VISIBLE_RARITIES = CARD_RARITY_PRESETS.filter((rarity) => rarity.id !== "SL");
+const CARD_XMAS_RARITY = { id: "XMAS", name: "Christmas", color: "#e4c66f", weight: 0 };
+const CARD_COLLECTION_VISIBLE_RARITIES = [...CARD_RARITY_PRESETS.filter((rarity) => rarity.id !== "SL"), CARD_XMAS_RARITY];
 const CARD_SPECIAL_PRESETS = [
   { id: "fiareku", name: "FIAREKU", rarityId: "C", image: "/fiareku.png", color: "#cc00ff" },
   { id: "arekcoins", name: "AREKCOINS", rarityId: "SR", image: "/arekcoins.png", color: "#f8c72f" },
   { id: "areku", name: "AREKU", rarityId: "SL", image: "/areku-special.png", color: "#cc00ff" },
+  { id: "urtt-christmas-2026", name: "URTT Christmas 2026", label: "Christmas Edition 2026", rarityId: "XMAS", image: "/christmas-2026-card.svg", color: "#1f7a48", eventId: "URTT_CHRISTMAS_2026" },
 ];
 const OBSOLETE_TCG_DEMO_CARD_IDS = ["lab-alain", "lab-augustin", "lab-kolti", "lab-lorden", "lab-noah", "lab-etienne", "lab-cahouet", "lab-maxelier"];
-const CARD_RARITY_ORDER = Object.fromEntries(CARD_RARITY_PRESETS.map((rarity, index) => [rarity.id, index]));
+const CARD_RARITY_ORDER = Object.fromEntries([...CARD_RARITY_PRESETS.slice(0, -1), CARD_XMAS_RARITY, CARD_RARITY_PRESETS.at(-1)].map((rarity, index) => [rarity.id, index]));
 
 function getPublicPageIcon(pageId) {
   return {
@@ -182,6 +190,7 @@ function getPublicPageIcon(pageId) {
     "tgc-packs": "◈",
     "tgc-collection": "▣",
     "tgc-pokedex": "◇",
+    "christmas-2026": "🎄",
     "other-championships": "+",
   }[pageId] || "•";
 }
@@ -705,7 +714,7 @@ const emptySpecialEdition = { eventType: "LEMANS24", editionLabel: "", name: "",
 const emptyOffSeasonEntry = { eventType: "LEMANS24", seasonId: "S16", driverId: "", teamId: "", qualifyingPosition: "", racePosition: "" };
 const emptyDevelopmentForm = { teamId: "", seasonId: "S16", categoryId: "F1", round: 1, speed: 0, acceleration: 0, grip: 0, turbo: 0, turboEnabled: false, level: 0, driverOne: "", driverTwo: "", teamValues: {} };
 const emptyPermissionForm = createEmptyPermissionForm();
-const defaultSiteSettings = { publicDevelopmentEnabled: true, publicPages: DEFAULT_PUBLIC_PAGE_VISIBILITY, thanksNames: ["LORDEN", "Thibaut", "Etienne"], thanksText: "", cardLabSettings: DEFAULT_CARD_LAB_SETTINGS, specialCards: [], tcgEnabledEditions: CARD_COLLECTION_CATEGORY_IDS.flatMap((categoryId) => CARD_COLLECTION_SEASON_IDS.map((seasonId) => `${categoryId}:${seasonId}`)) };
+const defaultSiteSettings = { publicDevelopmentEnabled: true, publicPages: DEFAULT_PUBLIC_PAGE_VISIBILITY, thanksNames: ["LORDEN", "Thibaut", "Etienne"], thanksText: "", cardLabSettings: DEFAULT_CARD_LAB_SETTINGS, specialCards: [], appearance: DEFAULT_APPEARANCE, tcgEnabledEditions: CARD_COLLECTION_CATEGORY_IDS.flatMap((categoryId) => CARD_COLLECTION_SEASON_IDS.map((seasonId) => `${categoryId}:${seasonId}`)) };
 const DEVELOPMENT_COEFFICIENTS = {
   F1: { speed: 1.6, acceleration: 0.71, grip: 0.69, turbo: 0 },
   FE: { speed: 1.3, acceleration: 0.6, grip: 0.54, turbo: 0.56 },
@@ -2701,6 +2710,8 @@ export default function URTTAdminPanel() {
   const [publicPage, setPublicPage] = useState(() => readStoredPublicPage());
   const [adminPage, setAdminPage] = useState("dashboard");
   const [isAdminPreview, setIsAdminPreview] = useState(false);
+  const [privateThemePreview, setPrivateThemePreview] = useState("");
+  const [themeClock, setThemeClock] = useState(Date.now());
   const [selectedCategoryId, setSelectedCategoryId] = useState("F1");
   const [selectedSeasonId, setSelectedSeasonId] = useState(() => getLatestSeasonId(DEFAULT_SEASON_OPTIONS));
   const [seasonOptions, setSeasonOptions] = useState(DEFAULT_SEASON_OPTIONS);
@@ -2763,6 +2774,23 @@ export default function URTTAdminPanel() {
   const [titleDriverId, setTitleDriverId] = useState("");
   const [titleTeamId, setTitleTeamId] = useState("");
   const [constructorTitleDriverIds, setConstructorTitleDriverIds] = useState([]);
+  const appearanceSettings = { ...DEFAULT_APPEARANCE, ...(siteSettings.appearance || {}) };
+  const scheduledThemeActive = appearanceSettings.activeTheme === "christmas"
+    && themeClock >= Date.parse(appearanceSettings.startAt || DEFAULT_APPEARANCE.startAt)
+    && themeClock <= Date.parse(appearanceSettings.endAt || DEFAULT_APPEARANCE.endAt);
+  const christmasThemeActive = privateThemePreview ? privateThemePreview === "christmas" : scheduledThemeActive;
+  useEffect(() => {
+    const timer = window.setInterval(() => setThemeClock(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    document.body.classList.toggle("urtt-christmas-active", christmasThemeActive);
+    document.documentElement.dataset.urttTheme = christmasThemeActive ? "christmas" : "classic";
+    return () => {
+      document.body.classList.remove("urtt-christmas-active");
+      delete document.documentElement.dataset.urttTheme;
+    };
+  }, [christmasThemeActive]);
   setRuntimeSeasonOptions(seasonOptions);
 
   async function loadAdminPermissionForUser(user) {
@@ -4736,6 +4764,7 @@ export default function URTTAdminPanel() {
 
   return (
     <>
+      <ChristmasBackdrop active={christmasThemeActive} appearance={appearanceSettings} />
       {view === "front" && (
         <PublicSite
           teams={teams}
@@ -4780,6 +4809,7 @@ export default function URTTAdminPanel() {
           cardLabStandingsByCategory={cardStandingsByCategory}
           cardLabTeamStandingsByCategory={cardTeamStandingsByCategory}
           cardLabSettings={cardLabSettings}
+          privateThemePreview={privateThemePreview}
         />
       )}
       {view === "login" && <LoginScreen email={adminEmail} setEmail={setAdminEmail} password={adminPassword} setPassword={setAdminPassword} loginError={loginError} onLogin={handleAdminLogin} onBack={() => { setIsAdminPreview(false); setView("front"); }} />}
@@ -4856,6 +4886,8 @@ export default function URTTAdminPanel() {
             />
           )}
           {visibleAdminPage === "settings" && <SettingsPanel seasons={seasonOptions} siteSettings={siteSettings} onUpdateSetting={updateSiteSetting} onAddSeason={addSeason} isSaving={isSaving} />}
+          {visibleAdminPage === "christmas-event" && <ChristmasEventAdminPanel />}
+          {visibleAdminPage === "appearance" && <AppearanceAdminPanel appearance={appearanceSettings} isSaving={isSaving} onUpdate={(next) => updateSiteSetting("appearance", next)} onPreview={setPrivateThemePreview} />}
           {visibleAdminPage === "kolti" && <div style={styles.section}><Card title="T'es NUL KOLTI" icon="😈"><p style={styles.mutedSmall}>T'es NUL KOLTI</p></Card></div>}
 
         </AdminLayout>
@@ -5433,6 +5465,7 @@ function PublicSite({ selectedCategoryId, setSelectedCategoryId, selectedSeasonI
         {activePublicPage === "indy300" && <OffSeasonChampionshipPage eventType="INDY300" entries={offSeasonEntries} drivers={allDrivers} teams={teams} selectedSeasonId={selectedSeasonId} />}
         {activePublicPage === "development" && <DevelopmentPage teams={teams} drivers={allDrivers} entries={developmentEntries} selectedSeasonId={selectedSeasonId} selectedCategoryId={selectedCategoryId} isAdminPreview={isAdminPreview && publicVisibility.development === false} />}
         {activePublicPage === "easter-eggs" && <EasterEggBookPage unlockedIds={displayedEasterEggs} />}
+        {activePublicPage === "christmas-2026" && <ChristmasPublicPage playerProfile={playerProfile} />}
         {activePublicPage === "other-championships" && <OtherChampionshipsPage />}
           </main>
         </div>
@@ -5648,21 +5681,23 @@ function getCardSeasonLabel(card = {}) {
 }
 
 function getCardRarityColor(rarity = {}) {
-  return rarity.id === "SL" ? CARD_SL_COLOR : rarity.color;
+  return rarity.id === "SL" ? CARD_SL_COLOR : rarity.color || "#e4c66f";
 }
 
 function getCardRarityGlowColor(rarity = {}) {
-  return rarity.id === "SL" ? "#cc00ff" : rarity.color;
+  return rarity.id === "SL" ? "#cc00ff" : rarity.id === "XMAS" ? "#b9e4bd" : rarity.color;
 }
 
 function getCardRaritySurface(rarity = {}, alpha = "22") {
-  return rarity.id === "SL" ? CARD_SL_GRADIENT : `${rarity.color}${alpha}`;
+  return rarity.id === "SL" ? CARD_SL_GRADIENT : rarity.id === "XMAS" ? `#1f7a48${alpha}` : `${rarity.color}${alpha}`;
 }
 
 function getCardRarityBadgeStyle(rarity = {}) {
   const color = getCardRarityColor(rarity);
   return rarity.id === "SL"
     ? { background: CARD_SL_GRADIENT, borderColor: "#f8c72f", color: "#0f172a", boxShadow: "0 0 18px rgba(204,0,255,.36), 0 0 18px rgba(248,199,47,.26)" }
+    : rarity.id === "XMAS"
+      ? { background: "linear-gradient(135deg,#175832,#991b2e 58%,#e4c66f)", borderColor: "#e4c66f", color: "#fff8df", boxShadow: "0 0 18px rgba(228,198,111,.38)" }
     : { background: `${rarity.color}22`, borderColor: rarity.color, color };
 }
 
@@ -5742,13 +5777,14 @@ function buildOffSeasonCardCollection(entries = [], teams = [], drivers = [], ev
 
 function buildSpecialCardCollection(rarities = CARD_RARITY_PRESETS, customSpecialCards = []) {
   return [...CARD_SPECIAL_PRESETS, ...normalizeSpecialCards(customSpecialCards)].map((card) => {
-    const rarity = rarities.find((item) => item.id === card.rarityId) || rarities[0];
+    const rarity = card.rarityId === "XMAS" ? CARD_XMAS_RARITY : rarities.find((item) => item.id === card.rarityId) || rarities[0];
     return {
       id: `special-${card.id}`,
       cardId: `special-${card.id}`,
       cardType: "special",
       name: card.name,
-      specialLabel: "CARTE SPÉCIALE",
+      specialLabel: card.label || "CARTE SPÉCIALE",
+      ...(card.eventId ? { eventId: card.eventId } : {}),
       position: 0,
       seasonId: "SPECIAL",
       categoryId: CARD_COLLECTION_SPECIAL_CATEGORY_ID,
@@ -5844,7 +5880,7 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
   }, [drivers, standingsBySeason, standingsByCategory, teamStandingsByCategory, offSeasonEntries, allDrivers, teams, seasonId, categoryId, rarities, tcgSeasonIds, enabledTcgEditionIds]);
   const specialCardLibrary = useMemo(() => buildSpecialCardCollection(rarities, specialCards), [rarities, specialCards]);
   const cardLibrary = useMemo(() => [...normalCardLibrary, ...specialCardLibrary], [normalCardLibrary, specialCardLibrary]);
-  const packCardLibrary = useMemo(() => normalCardLibrary.length >= 5 ? [...normalCardLibrary, ...specialCardLibrary] : [], [normalCardLibrary, specialCardLibrary]);
+  const packCardLibrary = useMemo(() => normalCardLibrary.length >= 5 ? [...normalCardLibrary, ...specialCardLibrary.filter((card) => card.rarity?.id !== "XMAS")] : [], [normalCardLibrary, specialCardLibrary]);
   const legendaryCardPool = useMemo(() => Array.from(new Map(packCardLibrary.filter((card) => card.rarity?.id === "L").map((card) => [card.cardId || card.id, card])).values()), [packCardLibrary]);
   const specialLegendaryCardPool = useMemo(() => Array.from(new Map(packCardLibrary.filter((card) => card.rarity?.id === "SL").map((card) => [card.cardId || card.id, card])).values()), [packCardLibrary]);
   const playerCardAccountId = playerProfile?.id ? String(playerProfile.id) : "";
@@ -5907,7 +5943,7 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
   const collectionSeasonOptions = tcgSeasonIds
     .map((id) => ({ id, count: categoryFilteredCollectionCards.filter((card) => normalizeSeasonId(card.seasonId) === id).length }))
     .filter((season) => season.count > 0);
-  const collectionCategoryOptions = [...CARD_COLLECTION_CATEGORY_IDS, ...CARD_COLLECTION_EVENT_IDS]
+  const collectionCategoryOptions = [...CARD_COLLECTION_CATEGORY_IDS, ...CARD_COLLECTION_EVENT_IDS, CARD_COLLECTION_SPECIAL_CATEGORY_ID]
     .map((id) => ({ id, label: getCardCategoryLabel(id), count: ownedCards.filter((card) => normalizeCategoryId(card.categoryId) === normalizeCategoryId(id)).length }))
     .filter((category) => category.count > 0);
   const pokedexCards = useMemo(() => {
@@ -5948,7 +5984,7 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
     .filter((id) => id !== CARD_COLLECTION_SPECIAL_CATEGORY_ID)
     .map((id) => ({ id, count: pokedexCategoryFilteredCards.filter((card) => normalizeSeasonId(card.seasonId) === id).length }))
     .sort((a, b) => getSeasonNumber(a.id) - getSeasonNumber(b.id) || a.id.localeCompare(b.id)), [pokedexCategoryFilteredCards]);
-  const pokedexCategoryOptions = useMemo(() => [...CARD_COLLECTION_CATEGORY_IDS, ...CARD_COLLECTION_EVENT_IDS]
+  const pokedexCategoryOptions = useMemo(() => [...CARD_COLLECTION_CATEGORY_IDS, ...CARD_COLLECTION_EVENT_IDS, CARD_COLLECTION_SPECIAL_CATEGORY_ID]
     .map((id) => ({ id, label: getCardCategoryLabel(id), count: pokedexCards.filter((card) => normalizeCategoryId(card.categoryId) === normalizeCategoryId(id)).length }))
     .filter((category) => category.count > 0), [pokedexCards]);
   const pokedexOwnedCount = pokedexCards.filter((card) => card.owned).length;
@@ -6429,7 +6465,7 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
           {duplicateDestroyStatus && <span role="status" style={styles.mutedSmall}>{duplicateDestroyStatus}</span>}
         </div>}
           <div className="urtt-tcg-card-grid" style={styles.cardCollectionGrid}>
-          {groupedDisplayedCollectionCards.map((card) => <CollectionCard key={card.collectionGroupKey || card.cardId || card.ownedId || card.id} card={card} selected={selectedDuplicateKeys.includes(card.collectionGroupKey)} selectable={showDuplicatesOnly && card.rarity?.id !== "SL"} onClick={() => showDuplicatesOnly && card.rarity?.id !== "SL" ? toggleDuplicateSelection(card.collectionGroupKey) : setSelectedCollectionCard(card)} />)}
+          {groupedDisplayedCollectionCards.map((card) => <CollectionCard key={card.collectionGroupKey || card.cardId || card.ownedId || card.id} card={card} selected={selectedDuplicateKeys.includes(card.collectionGroupKey)} selectable={showDuplicatesOnly && !["SL", "XMAS"].includes(card.rarity?.id)} onClick={() => showDuplicatesOnly && !["SL", "XMAS"].includes(card.rarity?.id) ? toggleDuplicateSelection(card.collectionGroupKey) : setSelectedCollectionCard(card)} />)}
         </div>
         {groupedDisplayedCollectionCards.length === 0 && <Empty text={showDuplicatesOnly ? "Aucun doublon dans ta collection." : "Aucune carte dans ta collection pour cette sélection. Ouvre un pack pour en obtenir."} />}
       </section>}
@@ -6676,6 +6712,7 @@ function CardPackShopModal({ options = [], balance = 0, isPurchasing = false, st
 
 function CollectionCard({ card, locked = false, onClick = null, selectable = false, selected = false }) {
   const isSpecialCard = card.cardType === "special" || normalizeCategoryId(card.categoryId) === CARD_COLLECTION_SPECIAL_CATEGORY_ID;
+  const isChristmasCard = card.rarity?.id === "XMAS" || card.eventId === "URTT_CHRISTMAS_2026";
   const isLegendaryCard = card.rarity?.id === "L";
   const cardLabel = card.categoryName || getCardCategoryLabel(card.categoryId);
   const teamColor = card.teamColor || "#334155";
@@ -6685,14 +6722,14 @@ function CollectionCard({ card, locked = false, onClick = null, selectable = fal
   const rarityBadgeStyle = getCardRarityBadgeStyle(card.rarity);
   const duplicateCount = Number(card.duplicateCount) || 1;
   return (
-    <article className={["urtt-tcg-card", !locked && isSpecialCard ? "collection-card-special" : "", !locked && isLegendaryCard ? "legendary-card-shine" : ""].filter(Boolean).join(" ")} onClick={onClick || undefined} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={onClick ? (event) => { if (event.key === "Enter" || event.key === " ") onClick(); } : undefined} style={{ ...styles.collectionCard, "--tcg-rarity-color": rarityColor, ...(onClick ? styles.collectionCardClickable : {}), borderColor: locked ? "#64748b" : isSpecialCard ? "#f4d46b" : rarityColor, boxShadow: locked ? "0 18px 42px rgba(0,0,0,.28)" : isSpecialCard ? "0 18px 44px rgba(0,0,0,.38), 0 0 26px rgba(248,199,47,.32), inset 0 0 24px rgba(182,117,255,.13)" : `0 18px 42px rgba(0,0,0,.34), 0 0 28px ${rarityGlowColor}33`, background: locked ? "linear-gradient(160deg, rgba(31,41,55,.82), rgba(15,23,42,.96))" : isSpecialCard ? "radial-gradient(circle at 15% 8%, rgba(194,81,255,.3), transparent 36%), radial-gradient(circle at 88% 92%, rgba(248,199,47,.22), transparent 34%), linear-gradient(145deg, #17102b, #10182b 54%, #24172a)" : `${card.rarity.id === "SL" ? "radial-gradient(circle at 18% 0%, rgba(204,0,255,.22), transparent 32%), radial-gradient(circle at 82% 0%, rgba(248,199,47,.24), transparent 34%), " : `radial-gradient(circle at 50% 0%, ${raritySurface}, transparent 38%), `}linear-gradient(160deg, rgba(13,20,37,.98), rgba(20,27,45,.98) 62%, rgba(8,12,23,.98))`, opacity: locked ? .72 : 1 }}>
+    <article className={["urtt-tcg-card", !locked && isSpecialCard ? "collection-card-special" : "", !locked && isLegendaryCard ? "legendary-card-shine" : "", !locked && isChristmasCard ? "xmas-event-card" : ""].filter(Boolean).join(" ")} onClick={onClick || undefined} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={onClick ? (event) => { if (event.key === "Enter" || event.key === " ") onClick(); } : undefined} style={{ ...styles.collectionCard, "--tcg-rarity-color": rarityColor, ...(onClick ? styles.collectionCardClickable : {}), borderColor: locked ? "#64748b" : isChristmasCard ? "#e4c66f" : isSpecialCard ? "#f4d46b" : rarityColor, boxShadow: locked ? "0 18px 42px rgba(0,0,0,.28)" : isChristmasCard ? "0 18px 44px rgba(0,0,0,.38), 0 0 28px rgba(228,198,111,.32), inset 0 0 24px rgba(37,112,61,.2)" : isSpecialCard ? "0 18px 44px rgba(0,0,0,.38), 0 0 26px rgba(248,199,47,.32), inset 0 0 24px rgba(182,117,255,.13)" : `0 18px 42px rgba(0,0,0,.34), 0 0 28px ${rarityGlowColor}33`, background: locked ? "linear-gradient(160deg, rgba(31,41,55,.82), rgba(15,23,42,.96))" : isChristmasCard ? "radial-gradient(circle at 15% 8%, rgba(35,128,65,.34), transparent 38%), radial-gradient(circle at 88% 92%, rgba(161,28,46,.25), transparent 38%), linear-gradient(145deg, #10271c, #10182b 54%, #33151c)" : isSpecialCard ? "radial-gradient(circle at 15% 8%, rgba(194,81,255,.3), transparent 36%), radial-gradient(circle at 88% 92%, rgba(248,199,47,.22), transparent 34%), linear-gradient(145deg, #17102b, #10182b 54%, #24172a)" : `${card.rarity.id === "SL" ? "radial-gradient(circle at 18% 0%, rgba(204,0,255,.22), transparent 32%), radial-gradient(circle at 82% 0%, rgba(248,199,47,.24), transparent 34%), " : `radial-gradient(circle at 50% 0%, ${raritySurface}, transparent 38%), `}linear-gradient(160deg, rgba(13,20,37,.98), rgba(20,27,45,.98) 62%, rgba(8,12,23,.98))`, opacity: locked ? .72 : 1 }}>
       <div style={{ ...styles.collectionCardAccent, background: card.rarity.id === "SL" ? CARD_SL_GRADIENT : `linear-gradient(180deg, ${card.rarity.color}, transparent)` }} />
       {isLegendaryCard && <div className="legendary-card-foil" aria-hidden="true" style={{ position: "absolute", inset: 2, zIndex: 4, borderRadius: "inherit", overflow: "hidden", pointerEvents: "none" }} />}
       {selectable && <span aria-hidden="true" style={{ position: "absolute", top: 10, left: 10, zIndex: 2, width: 24, height: 24, display: "grid", placeItems: "center", borderRadius: 7, border: selected ? "2px solid #22c55e" : "2px solid rgba(255,255,255,.75)", background: selected ? "#16a34a" : "rgba(15,23,42,.8)", color: "#fff", fontWeight: 900 }}>{selected ? "✓" : ""}</span>}
       {selectable && <span style={{ position: "absolute", top: 10, left: 40, zIndex: 2, padding: "4px 7px", borderRadius: 8, background: "rgba(15,23,42,.86)", color: "#fff", fontSize: 11, fontWeight: 700, pointerEvents: "none" }}>Détruire {Math.max(0, duplicateCount - 1)}</span>}
       {duplicateCount > 1 && <span style={{ ...styles.collectionCardDuplicateBadge, borderColor: rarityColor, color: rarityColor }}>x{duplicateCount}</span>}
       {locked && <span style={styles.collectionCardLockedBadge}>Non obtenue</span>}
-      {!locked && isSpecialCard && <span className="special-card-label">✦ CARTE SPÉCIALE</span>}
+      {!locked && isSpecialCard && <span className="special-card-label">✦ {card.specialLabel || "CARTE SPÉCIALE"}</span>}
       <div className="urtt-tcg-card-rarity" style={styles.collectionCardTop}>
         <span style={{ ...styles.cardLabRarityBadge, ...rarityBadgeStyle }}>{card.rarity.id}</span>
         <strong style={{ color: rarityColor }}>{card.rarity.name}</strong>
@@ -6715,7 +6752,7 @@ function CollectionCard({ card, locked = false, onClick = null, selectable = fal
 
 function CollectionCardActionModal({ card, ownedCount = 1, balance = 0, onClose, onDestroy }) {
   const [status, setStatus] = useState("");
-  const canBurn = card?.rarity?.id !== "SL" && ownedCount > 1;
+  const canBurn = !["SL", "XMAS"].includes(card?.rarity?.id) && ownedCount > 1;
   const submitDestroy = async () => {
     const result = await onDestroy?.(card);
     setStatus(result?.message || "");
