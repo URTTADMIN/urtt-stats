@@ -20,7 +20,7 @@ const ADVENT_DAYS = [
   { day: 4, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
   { day: 5, kind: "arekcoins", amount: 150, title: "150 AREKCOINS", description: "De quoi faire grandir ta réserve." },
   { day: 6, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
-  { day: 7, kind: "preview", title: "Avant-première Christmas", description: "La carte URTT Christmas 2026 est dévoilée en avant-première ! Elle sera aussi distribuée aux participants valides de la tombola le 24 décembre." },
+  { day: 7, kind: "preview", title: "Une surprise se prépare", description: "Une surprise de Noël t’attend dans quelques jours… Rendez-vous le 18 décembre pour la découvrir !" },
   { day: 8, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
   { day: 9, kind: "arekcoins", amount: 100, title: "100 AREKCOINS", description: "Un petit bonus pour ta collection." },
   { day: 10, kind: "packs", amount: 1, title: "1 pack TCG", description: "Un pack standard t’attend dans ton stock." },
@@ -129,6 +129,7 @@ export function ChristmasPublicPage({ playerProfile }) {
   const registrationOpen = Boolean(event?.registrationEnabled && now >= Date.parse(event.registrationOpenAt) && now < Date.parse(event.registrationCloseAt));
   const parisDate = getParisCalendarDate(now);
   const currentAdventDay = parisDate.year === 2026 && parisDate.month === 12 ? parisDate.day : 0;
+  const christmasCardRevealed = currentAdventDay >= 18 || claimedDays.includes(18);
 
   useEffect(() => {
     if (!playerProfile?.id || !playerSessionToken) return undefined;
@@ -225,7 +226,7 @@ export function ChristmasPublicPage({ playerProfile }) {
           <span className="urtt-christmas-icon">✨</span>
           <h2>Carte exclusive</h2>
           <p>Chaque participation validée recevra la carte événementielle URTT Christmas 2026, indépendamment du résultat du tirage.</p>
-          <div className="urtt-xmas-card-preview"><span className="urtt-xmas-card-badge">XMAS</span><div className="urtt-xmas-card-art"><img src="/christmas-2026-card.svg" alt="Illustration URTT Christmas 2026" /></div><strong>URTT Christmas 2026</strong><small>Christmas Edition 2026</small></div>
+          <div className={`urtt-xmas-card-preview${christmasCardRevealed ? " is-revealed" : " is-masked"}`}><span className="urtt-xmas-card-badge">{christmasCardRevealed ? "XMAS" : "SURPRISE"}</span><div className="urtt-xmas-card-art">{christmasCardRevealed ? <img src="/christmas-2026-card.svg" alt="Illustration URTT Christmas 2026" /> : <div className="urtt-xmas-card-mask"><span aria-hidden="true">?</span><strong>Carte mystère</strong><small>À découvrir le 18 décembre</small></div>}</div><strong>{christmasCardRevealed ? "URTT Christmas 2026" : "Surprise de Noël"}</strong><small>{christmasCardRevealed ? "Christmas Edition 2026" : "La carte reste secrète"}</small></div>
         </article>
       </div>
 
