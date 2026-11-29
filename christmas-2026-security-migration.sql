@@ -84,6 +84,7 @@ create policy "URTT admins can manage site settings"
   using (
     public.has_admin_page_access('settings')
     or public.has_admin_page_access('appearance')
+    or public.has_admin_page_access('card-generation')
   )
   with check (
     public.has_admin_page_access('settings')
