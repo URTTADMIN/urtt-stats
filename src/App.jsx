@@ -6018,40 +6018,16 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
   const selectedDuplicateReward = selectedDuplicateGroups.reduce((total, card) => total + (card.duplicateCount - 1) * getCardBurnValue(card), 0);
   const allDuplicatesSelected = selectableDuplicateGroups.length > 0 && selectableDuplicateGroups.every((card) => selectedDuplicateKeys.includes(card.collectionGroupKey));
   const persistPlayerCards = async (cards, stock) => {
-    let normalizedCards = normalizeCardCollection(cards);
-    let normalizedStock = { ...normalizeCardPackStock(stock), stockSyncedAt: Math.max(Number(stock?.stockSyncedAt) || 0, Date.now()) };
+    const normalizedCards = normalizeCardCollection(cards);
+    const normalizedStock = { ...normalizeCardPackStock(stock), stockSyncedAt: Math.max(Number(stock?.stockSyncedAt) || 0, Date.now()) };
     if (!playerCardAccountId) return { ok: true };
-    const { data: currentAccount, error: currentAccountError } = await supabase
-      .from("player_accounts")
-      .select("card_pack_stock")
-      .eq("id", playerCardAccountId)
-      .maybeSingle();
-    if (!currentAccountError && currentAccount?.card_pack_stock) {
-      const serverStock = normalizeCardPackStock(currentAccount.card_pack_stock);
-      if (serverStock.cardCollectionResetAt > normalizedStock.cardCollectionResetAt && serverStock.cardCollectionResetAt > getLatestCardObtainedAt(normalizedCards)) {
-        normalizedCards = [];
-        normalizedStock = { ...normalizedStock, cardCollectionResetAt: serverStock.cardCollectionResetAt };
-        writeStoredCardCollection([], playerCardAccountId);
-        writeStoredCardPackStock(normalizedStock, playerCardAccountId);
-      }
+    if (!onSavePlayerTcgState) return { ok: false, message: "Le service sécurisé du TCG est indisponible." };
+    const result = await onSavePlayerTcgState(playerCardAccountId, normalizedCards, normalizedStock);
+    if (!result?.ok) {
+      console.error("Erreur sauvegarde cartes joueur:", result?.message || result);
+      return result || { ok: false, message: "Impossible de sauvegarder les données TCG." };
     }
-    if (onSavePlayerTcgState) {
-      const response = await onSavePlayerTcgState(playerCardAccountId, normalizedCards, normalizedStock);
-      if (!response?.ok) {
-        console.error("Erreur sauvegarde cartes joueur:", response?.message || response);
-        return response || { ok: false, message: "Impossible de sauvegarder les données TCG." };
-      }
-      return response;
-    }
-    const { error } = await supabase
-      .from("player_accounts")
-      .update({ card_collection: normalizedCards, card_pack_stock: normalizedStock, last_seen_at: new Date().toISOString() })
-      .eq("id", playerCardAccountId);
-    if (error) {
-      console.error("Erreur sauvegarde cartes joueur:", error);
-      return { ok: false, message: "Impossible de sauvegarder les données TCG." };
-    }
-    return { ok: true };
+    return result;
   };
   const savePlayerCards = (cards, stock) => {
     const normalizedCards = normalizeCardCollection(cards);
@@ -6145,16 +6121,13 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
     let refreshedStock = normalizeCardPackStock(packStock);
     if (playerCardAccountId) {
       try {
-        const { data, error } = await supabase
-          .from("player_accounts")
-          .select("card_pack_stock")
-          .eq("id", playerCardAccountId)
-          .maybeSingle();
-        if (error || !data) {
-          setCardSyncStatus("Impossible de vérifier le stock de packs. Réessaie avant d’ouvrir un pack.");
+        const response = await fetch("/api/player-tcg-state", { credentials: "same-origin" });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          setCardSyncStatus(data?.error || "Impossible de vérifier le stock de packs. Réessaie avant d’ouvrir un pack.");
           return;
         }
-        refreshedStock = normalizeCardPackStock(data.card_pack_stock);
+        refreshedStock = normalizeCardPackStock(data.cardPackStock);
         setPackStock(refreshedStock);
         writeStoredCardPackStock(refreshedStock, playerCardAccountId);
       } catch (error) {
