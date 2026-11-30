@@ -2776,7 +2776,6 @@ export default function URTTAdminPanel() {
   const [constructorTitleDriverIds, setConstructorTitleDriverIds] = useState([]);
   const appearanceSettings = { ...DEFAULT_APPEARANCE, ...(siteSettings.appearance || {}) };
   const scheduledThemeActive = appearanceSettings.activeTheme === "christmas"
-    && themeClock >= Date.parse(appearanceSettings.startAt || DEFAULT_APPEARANCE.startAt)
     && themeClock <= Date.parse(appearanceSettings.endAt || DEFAULT_APPEARANCE.endAt);
   const christmasThemeActive = privateThemePreview ? privateThemePreview === "christmas" : scheduledThemeActive;
   useEffect(() => {
