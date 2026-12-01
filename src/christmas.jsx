@@ -119,6 +119,8 @@ export function ChristmasPublicPage({ playerProfile }) {
   const [adventError, setAdventError] = useState("");
   const [adventAccessCode, setAdventAccessCode] = useState("");
   const [playerSessionToken, setPlayerSessionToken] = useState(() => window.sessionStorage.getItem(ADVENT_SESSION_STORAGE_KEY) || "");
+  const [adventStatus, setAdventStatus] = useState(() => window.sessionStorage.getItem(ADVENT_SESSION_STORAGE_KEY) ? "loading" : "unverified");
+  const [adventStatusAttempt, setAdventStatusAttempt] = useState(0);
   const claimedDays = String(adventClaims.playerId) === String(playerProfile?.id || "") ? adventClaims.days : [];
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -132,20 +134,34 @@ export function ChristmasPublicPage({ playerProfile }) {
   const christmasCardRevealed = currentAdventDay >= 18 || claimedDays.includes(18);
 
   useEffect(() => {
-    if (!playerProfile?.id || !playerSessionToken) return undefined;
+    if (!playerSessionToken) {
+      setAdventStatus("unverified");
+      return undefined;
+    }
+    if (!playerProfile?.id) {
+      setAdventStatus("loading");
+      return undefined;
+    }
     let active = true;
+    setAdventStatus("loading");
     callEventApi("advent-status", { playerAccountId: playerProfile.id, playerSessionToken })
-      .then((result) => { if (active) setAdventClaims({ playerId: String(playerProfile.id), days: (result.claimedDays || []).map(Number) }); })
+      .then((result) => {
+        if (!active) return;
+        setAdventClaims({ playerId: String(playerProfile.id), days: (result.claimedDays || []).map(Number) });
+        setAdventError("");
+        setAdventStatus("ready");
+      })
       .catch((cause) => {
         if (!active) return;
         if (cause.message.includes("Vérifie ton compte")) {
           window.sessionStorage.removeItem(ADVENT_SESSION_STORAGE_KEY);
           setPlayerSessionToken("");
-        }
+          setAdventStatus("unverified");
+        } else setAdventStatus("error");
         setAdventError(cause.message);
       });
     return () => { active = false; };
-  }, [playerProfile?.id, playerSessionToken]);
+  }, [playerProfile?.id, playerSessionToken, adventStatusAttempt]);
 
   const verifyAdventAccount = async () => {
     if (!playerProfile?.id || !adventAccessCode.trim()) return;
@@ -157,6 +173,7 @@ export function ChristmasPublicPage({ playerProfile }) {
       setAdventAccessCode("");
       const status = await callEventApi("advent-status", { playerAccountId: playerProfile.id, playerSessionToken: result.playerSessionToken });
       setAdventClaims({ playerId: String(playerProfile.id), days: (status.claimedDays || []).map(Number) });
+      setAdventStatus("ready");
     } catch (cause) { setAdventError(cause.message); }
     finally { setClaimingDay(0); }
   };
@@ -188,11 +205,14 @@ export function ChristmasPublicPage({ playerProfile }) {
           {ADVENT_DAYS.map(({ day }) => {
             const unlocked = day <= currentAdventDay;
             const claimed = claimedDays.includes(day);
-            return <button key={day} type="button" className={`urtt-christmas-door${day === currentAdventDay ? " is-today" : ""}${claimed ? " is-opened" : ""}${!unlocked ? " is-locked" : ""}`} disabled={!unlocked} onClick={() => { setAdventError(""); setOpenedDay(day); }} aria-label={`Case ${day}${claimed ? ", déjà ouverte" : unlocked ? ", ouvrir" : ", verrouillée"}`}>
-              <span className="urtt-christmas-door-number">{day}</span><span className="urtt-christmas-door-state">{claimed ? "✓" : unlocked ? "Ouvrir" : "🔒"}</span>
+            const checkingClaims = adventStatus === "loading";
+            const statusFailed = adventStatus === "error";
+            return <button key={day} type="button" className={`urtt-christmas-door${day === currentAdventDay ? " is-today" : ""}${claimed ? " is-opened" : ""}${!unlocked || checkingClaims || statusFailed ? " is-locked" : ""}`} disabled={!unlocked || checkingClaims || statusFailed} onClick={() => { setAdventError(""); setOpenedDay(day); }} aria-label={`Case ${day}${claimed ? ", déjà ouverte" : checkingClaims ? ", chargement" : statusFailed ? ", statut indisponible" : unlocked ? ", ouvrir" : ", verrouillée"}`}>
+              <span className="urtt-christmas-door-number">{day}</span><span className="urtt-christmas-door-state">{claimed ? "✓" : checkingClaims ? "…" : unlocked ? "Ouvrir" : "🔒"}</span>
             </button>;
           })}
         </div>
+        {adventStatus === "error" && <p className="urtt-christmas-error" role="alert">Impossible de vérifier les cases déjà ouvertes. <button type="button" className="urtt-christmas-refresh" onClick={() => setAdventStatusAttempt((attempt) => attempt + 1)}>Réessayer</button></p>}
         {!playerProfile?.id && <p className="urtt-christmas-muted">Connecte-toi pour récupérer les récompenses et retrouver tes cases ouvertes sur tes appareils.</p>}
         {adventError && !openedDay && <p className="urtt-christmas-error" role="alert">{adventError}</p>}
       </section>
