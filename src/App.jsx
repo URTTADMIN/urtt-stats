@@ -6238,12 +6238,14 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
     setPackPurchaseStatus("");
     setShowPackShopModal(true);
   };
-  const purchaseCardPack = async (packOption = CARD_PACK_SHOP_OPTIONS[0]) => {
+  const purchaseCardPack = async (packOption = CARD_PACK_SHOP_OPTIONS[0], quantity = 1) => {
     if (isPurchasingPackRef.current || isOpeningPack || !playerCardAccountId) return;
     const currentStock = normalizeCardPackStock(packStock);
     const balance = Number(currentStock.arekcoins) || 0;
-    if (!packOption?.available || balance < packOption.price) {
-      setPackPurchaseStatus(`Il te manque ${packOption.price - balance} AREKCOINS.`);
+    const count = Math.max(1, Math.min(100, Math.floor(Number(quantity) || 1)));
+    const total = packOption.price * count;
+    if (!packOption?.available || balance < total) {
+      setPackPurchaseStatus(`Il te manque ${total - balance} AREKCOINS.`);
       return;
     }
     if (packOption.packType === "legendary" && legendaryCardPool.length < 5) {
@@ -6252,9 +6254,9 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
     }
     const nextStock = {
       ...currentStock,
-      arekcoins: balance - packOption.price,
-      purchasedPacks: currentStock.purchasedPacks + (packOption.packType === "legendary" ? 0 : 1),
-      purchasedLegendaryPacks: currentStock.purchasedLegendaryPacks + (packOption.packType === "legendary" ? 1 : 0),
+      arekcoins: balance - total,
+      purchasedPacks: currentStock.purchasedPacks + (packOption.packType === "legendary" ? 0 : count),
+      purchasedLegendaryPacks: currentStock.purchasedLegendaryPacks + (packOption.packType === "legendary" ? count : 0),
       stockSyncedAt: Date.now(),
     };
     isPurchasingPackRef.current = true;
@@ -6270,7 +6272,7 @@ function CardRarityLab({ drivers = [], standingsBySeason = {}, standingsByCatego
         return;
       }
       setPackStock(nextStock);
-      setPackPurchaseStatus(`${packOption.name} acheté pour ${packOption.price} AREKCOINS.`);
+      setPackPurchaseStatus(`${count} × ${packOption.name} acheté pour ${total} AREKCOINS.`);
       setShowPackShopModal(false);
     } catch (error) {
       writeStoredCardCollection(ownedCardsRef.current, playerCardAccountId);
@@ -6680,8 +6682,10 @@ function CardPackPurchaseControls({ visible = false, balance = 0, isPurchasing =
 function CardPackShopModal({ options = [], balance = 0, isPurchasing = false, status = "", onClose, onConfirm }) {
   const firstAvailable = options.find((option) => option.available);
   const [selectedId, setSelectedId] = useState(firstAvailable?.id || "");
+  const [quantity, setQuantity] = useState(1);
   const selected = options.find((option) => option.id === selectedId && option.available);
-  const canAfford = selected && balance >= selected.price;
+  const total = (selected?.price || 0) * quantity;
+  const canAfford = selected && balance >= total;
   return createPortal(
     <div className="urtt-mobile-dialog-overlay" style={styles.cardPackModalOverlay} onMouseDown={onClose}>
       <div className="urtt-mobile-dialog" style={{ ...styles.cardPackModal, width: "min(760px, 100%)" }} onMouseDown={(event) => event.stopPropagation()}>
@@ -6699,9 +6703,16 @@ function CardPackShopModal({ options = [], balance = 0, isPurchasing = false, st
             </button>;
           })}
         </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <label htmlFor="pack-shop-quantity" style={{ color: "white", fontWeight: 800 }}>Nombre de packs</label>
+          <button type="button" style={styles.secondaryButton} disabled={quantity <= 1 || isPurchasing} onClick={() => setQuantity((value) => Math.max(1, value - 1))}>−</button>
+          <input id="pack-shop-quantity" type="number" min="1" max="100" value={quantity} disabled={isPurchasing} onChange={(event) => setQuantity(Math.max(1, Math.min(100, Math.floor(Number(event.target.value) || 1))))} style={{ ...styles.input, width: 76 }} />
+          <button type="button" style={styles.secondaryButton} disabled={quantity >= 100 || isPurchasing} onClick={() => setQuantity((value) => Math.min(100, value + 1))}>+</button>
+          <span style={styles.mutedSmall}>Total : <ArekcoinAmount amount={total} /></span>
+        </div>
         <div style={styles.cardPackModalFooter}>
           <div style={{ display: "grid", gap: 4 }}><span style={styles.mutedSmall}>Ton solde : <ArekcoinAmount amount={balance} /></span>{selected && !canAfford && <span style={styles.errorText}>Solde insuffisant pour ce pack.</span>}{status && <span role="status" style={styles.mutedSmall}>{status}</span>}</div>
-          <button type="button" onClick={() => selected && onConfirm(selected)} disabled={!canAfford || isPurchasing} style={styles.primaryButton}>{isPurchasing ? "Achat en cours..." : selected ? `Acheter · ${selected.price} AREKCOINS` : "Choisis un pack"}</button>
+          <button type="button" onClick={() => selected && onConfirm(selected, quantity)} disabled={!canAfford || isPurchasing} style={styles.primaryButton}>{isPurchasing ? "Achat en cours..." : selected ? `Acheter ${quantity} · ${total} AREKCOINS` : "Choisis un pack"}</button>
         </div>
       </div>
     </div>,
