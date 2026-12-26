@@ -1,8 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
 const PAGE_SIZE = 1000;
-const CACHE_CONTROL = "public, max-age=0, s-maxage=86400, stale-while-revalidate=86400";
-const CACHE_TAG = "race-results";
+const CACHE_CONTROL = "no-store";
 
 async function fetchAllEntries(supabase) {
   const rows = [];
@@ -48,6 +47,5 @@ export default async function handler(_request, response) {
   }
 
   response.setHeader("Cache-Control", CACHE_CONTROL);
-  response.setHeader("Vercel-Cache-Tag", CACHE_TAG);
   return response.status(200).json({ resultsData, resultEntriesData, errors });
 }
