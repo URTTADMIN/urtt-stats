@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { handleChristmasEvent } from "../lib/christmas-event.js";
 
-const CACHE_CONTROL = "public, s-maxage=600, stale-while-revalidate=600";
+const CACHE_CONTROL = "no-store";
 
 export default async function handler(_request, response) {
   if (_request.query?.resource === "christmas") {
