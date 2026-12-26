@@ -8005,7 +8005,7 @@ function DevelopmentAdminPanel({ teams, drivers = [], entries = [], form, setFor
           {selectedEntries.map((entry, index) => {
             const team = teams.find((item) => idsEqual(item.id, entry.teamId));
             return (
-              <React.Fragment key={entry.id || `${entry.teamId}-${entry.round}`}> 
+              <Fragment key={entry.id || `${entry.teamId}-${entry.round}`}> 
               {(index === 0 || Number(selectedEntries[index - 1].round) !== Number(entry.round)) && <h4 style={{ margin: "12px 0 0", color: "#e2e8f0" }}>{Number(entry.round) === 0 ? "GP 0 · Développement d’inter-saison" : `Course ${entry.round}`}</h4>}
               <div style={styles.itemBox}>
                 <div><strong>{Number(entry.round) === 0 ? "GP 0" : `Course ${entry.round}`} · {team?.name || "Écurie"}</strong><p style={styles.mutedSmall}>Speed {entry.speed} · Acc {entry.acceleration} · Grip {entry.grip}{entry.turboEnabled ? ` · Turbo ${entry.turbo}` : ""}</p></div>
@@ -8014,7 +8014,7 @@ function DevelopmentAdminPanel({ teams, drivers = [], entries = [], form, setFor
                   <button type="button" onClick={() => onDelete(entry)} disabled={isSaving} style={styles.dangerButton}>Supprimer</button>
                 </div>
               </div>
-              </React.Fragment>
+              </Fragment>
             );
           })}
           {selectedEntries.length === 0 && <Empty text="Aucune donnée enregistrée pour cette sélection." />}
