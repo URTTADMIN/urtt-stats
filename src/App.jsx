@@ -1201,7 +1201,7 @@ function mapDevelopmentFromDb(entry) {
     teamId: entry.team_id,
     seasonId: normalizeSeasonId(entry.season_id),
     categoryId: normalizeCategoryId(entry.category_id),
-    round: Number(entry.round) || 1,
+    round: Number(entry.round ?? 1),
     speed: Number(entry.speed) || 0,
     acceleration: Number(entry.acceleration) || 0,
     grip: Number(entry.grip) || 0,
@@ -1217,7 +1217,7 @@ function mapDevelopmentToDb(entry) {
     team_id: entry.teamId ? Number(entry.teamId) : null,
     season_id: normalizeSeasonId(entry.seasonId),
     category_id: normalizeCategoryId(entry.categoryId),
-    round: Number(entry.round) || 1,
+    round: Number(entry.round ?? 1),
     speed: Number(entry.speed) || 0,
     acceleration: Number(entry.acceleration) || 0,
     grip: Number(entry.grip) || 0,
@@ -7587,7 +7587,7 @@ function PositionDeltaBadge({ delta = 0 }) {
 function DevelopmentPage({ teams, drivers = [], entries = [], selectedSeasonId, selectedCategoryId, isAdminPreview = false }) {
   const selectedEntries = getDevelopmentEntriesForSelection(entries, selectedSeasonId, selectedCategoryId);
   const seasonTeams = getSeasonCategoryTeams(teams, drivers, selectedSeasonId, selectedCategoryId);
-  const latestRound = Math.max(1, ...selectedEntries.map((entry) => Number(entry.round) || 1));
+  const latestRound = Math.max(0, ...selectedEntries.map((entry) => Number(entry.round ?? 1)));
   const savedLatestByTeam = getLatestDevelopmentByTeam(selectedEntries, seasonTeams);
   const savedMap = new Map(savedLatestByTeam.map((item) => [String(item.team.id), item.entry]));
   const latestByTeam = seasonTeams.map((team) => ({
@@ -7640,7 +7640,7 @@ function DevelopmentBarChart({ rows = [] }) {
 }
 
 function DevelopmentChart({ teams, entries = [] }) {
-  const rounds = Array.from(new Set(entries.map((entry) => Number(entry.round) || 1))).sort((a, b) => a - b);
+  const rounds = Array.from(new Set(entries.map((entry) => Number(entry.round ?? 1)))).sort((a, b) => a - b);
   const maxRound = Math.max(...rounds, 1);
   const values = entries.map(getDevelopmentCoef);
   const minValue = Math.max(0, Math.floor(Math.min(...values) - 2));
@@ -7652,7 +7652,8 @@ function DevelopmentChart({ teams, entries = [] }) {
   const padRight = 32;
   const padTop = 34;
   const padBottom = 46;
-  const x = (round) => padLeft + ((Number(round) - 1) / Math.max(maxRound - 1, 1)) * (width - padLeft - padRight);
+  const firstRound = Math.min(...rounds, 1);
+  const x = (round) => padLeft + ((Number(round) - firstRound) / Math.max(maxRound - firstRound, 1)) * (width - padLeft - padRight);
   const y = (value) => height - padBottom - ((Number(value) - minValue) / valueRange) * (height - padTop - padBottom);
   const entriesByTeam = teams.map((team) => ({
     team,
@@ -7931,7 +7932,8 @@ function DevelopmentAdminPanel({ teams, drivers = [], entries = [], form, setFor
   const developmentCategoryOptions = categoryOptions.filter((category) => isDevelopmentCategory(category.id));
   const selectedEntries = getDevelopmentEntriesForSelection(entries, selectedSeasonId, selectedCategoryId);
   const seasonTeams = getSeasonCategoryTeams(teams, drivers, selectedSeasonId, selectedCategoryId);
-  const selectedRound = Number(form.round) || 1;
+  const selectedRound = Number(form.round ?? 1);
+  const availableRounds = Array.from({ length: Math.max(10, selectedRound, ...selectedEntries.map((entry) => Number(entry.round) || 0)) + 1 }, (_, index) => index);
   const roundEntries = selectedEntries.filter((entry) => Number(entry.round) === selectedRound);
   const turboEnabled = normalizeCategoryId(selectedCategoryId) === "FE" || Boolean(form.turboEnabled);
   const update = (key, value) => setForm({ ...form, seasonId: selectedSeasonId, categoryId: selectedCategoryId, [key]: value });
@@ -7964,7 +7966,7 @@ function DevelopmentAdminPanel({ teams, drivers = [], entries = [], form, setFor
     driverOne: "",
     driverTwo: "",
   }));
-  const editEntry = (entry) => setForm({ ...entry });
+  const editEntry = (entry) => setForm({ ...entry, teamValues: {} });
   const updateCategory = (value) => {
     setSelectedCategoryId(value);
     setForm({ ...form, categoryId: value, turboEnabled: normalizeCategoryId(value) === "FE" ? true : false, teamValues: {} });
@@ -7980,7 +7982,7 @@ function DevelopmentAdminPanel({ teams, drivers = [], entries = [], form, setFor
         <div style={styles.resultsInfo}>
           <label style={styles.label}><span style={styles.labelText}>Catégorie</span><select value={selectedCategoryId} onChange={(event) => updateCategory(event.target.value)} style={styles.resultsSelect}>{developmentCategoryOptions.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
           <label style={styles.label}><span style={styles.labelText}>Saison</span><select value={selectedSeasonId} onChange={(event) => updateSeason(event.target.value)} style={styles.resultsSelect}>{getSeasonOptions().map((season) => <option key={season.id} value={season.id}>{season.name}</option>)}</select></label>
-          <Input label="Course / Round" type="number" value={form.round} onChange={(value) => update("round", value)} />
+          <label style={styles.label}><span style={styles.labelText}>Course / GP</span><select value={selectedRound} onChange={(event) => setForm((current) => ({ ...current, seasonId: selectedSeasonId, categoryId: selectedCategoryId, round: Number(event.target.value), teamValues: {} }))} style={styles.resultsSelect}>{availableRounds.map((round) => <option key={round} value={round}>{round === 0 ? "GP 0 · Développement d’inter-saison" : `Course ${round}`}</option>)}</select></label>
           <label style={styles.checkboxPill}><input type="checkbox" checked={Boolean(form.turboEnabled)} onChange={(event) => update("turboEnabled", event.target.checked)} /> Activer Turbo</label>
         </div>
         <div style={styles.developmentAdminGrid}>
@@ -8000,16 +8002,19 @@ function DevelopmentAdminPanel({ teams, drivers = [], entries = [], form, setFor
 
       <Card title={`Données enregistrées — ${selectedCategoryId} ${seasonName(selectedSeasonId)}`} icon="📋">
         <div style={styles.stack}>
-          {selectedEntries.map((entry) => {
+          {selectedEntries.map((entry, index) => {
             const team = teams.find((item) => idsEqual(item.id, entry.teamId));
             return (
-              <div key={entry.id || `${entry.teamId}-${entry.round}`} style={styles.itemBox}>
-                <div><strong>R{entry.round} · {team?.name || "Écurie"}</strong><p style={styles.mutedSmall}>Speed {entry.speed} · Acc {entry.acceleration} · Grip {entry.grip}{entry.turboEnabled ? ` · Turbo ${entry.turbo}` : ""}</p></div>
+              <React.Fragment key={entry.id || `${entry.teamId}-${entry.round}`}> 
+              {(index === 0 || Number(selectedEntries[index - 1].round) !== Number(entry.round)) && <h4 style={{ margin: "12px 0 0", color: "#e2e8f0" }}>{Number(entry.round) === 0 ? "GP 0 · Développement d’inter-saison" : `Course ${entry.round}`}</h4>}
+              <div style={styles.itemBox}>
+                <div><strong>{Number(entry.round) === 0 ? "GP 0" : `Course ${entry.round}`} · {team?.name || "Écurie"}</strong><p style={styles.mutedSmall}>Speed {entry.speed} · Acc {entry.acceleration} · Grip {entry.grip}{entry.turboEnabled ? ` · Turbo ${entry.turbo}` : ""}</p></div>
                 <div style={styles.actions}>
                   <button type="button" onClick={() => editEntry(entry)} style={styles.editButton}>Modifier</button>
                   <button type="button" onClick={() => onDelete(entry)} disabled={isSaving} style={styles.dangerButton}>Supprimer</button>
                 </div>
               </div>
+              </React.Fragment>
             );
           })}
           {selectedEntries.length === 0 && <Empty text="Aucune donnée enregistrée pour cette sélection." />}
