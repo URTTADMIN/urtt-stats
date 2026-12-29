@@ -5274,6 +5274,7 @@ function buildCircuitsByCountry(races, raceLibrary) {
 }
 
 const AREKU_MEDIA_LINKS = [
+  { label: "Serveur Discord", detail: "Rejoindre la communauté URTT", url: "https://discord.gg/Qc6YSxHUct", color: "#5865f2" },
   { label: "Chaîne YouTube", detail: "Vidéos et rediffusions AREKU_F1", url: "https://www.youtube.com/@AREKU_F1", color: "#dc2626" },
   { label: "Chaîne Twitch", detail: "Lives et événements en direct", url: "https://www.twitch.tv/AREKU_F1", color: "#9146ff" },
 ];
