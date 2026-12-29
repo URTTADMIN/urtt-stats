@@ -6,7 +6,7 @@ export function getDriverNumbersForSeason(numbers, category, season) {
   const result = {};
   Object.keys(history).filter((id) => round(id) <= round(season)).sort((a, b) => round(a) - round(b)).forEach((id) => {
     Object.entries(history[id] || {}).forEach(([number, driverId]) => {
-      if (number !== "1" || id === season) result[number] = driverId;
+      if (number !== "1" || id === season || driverId === "blocked" || (result[number] === "blocked" && driverId === null)) result[number] = driverId;
     });
   });
   return result;
@@ -25,8 +25,8 @@ export function DriverNumbersPanel({ drivers, seasons, titles, numbers = {}, onS
   const eligible = drivers.filter((driver) => (driver.participations?.[season] || []).includes(category));
   const name = (id) => drivers.find((driver) => String(driver.id) === String(id))?.name || "Pilote inconnu";
   const save = (number, driverId) => {
-    if (number === 1 && driverId && String(driverId) !== String(champion)) return;
-    if (number !== 1 && driverId && Object.entries(assignments).some(([n, id]) => n !== "1" && Number(n) !== number && String(id) === String(driverId))) {
+    if (number === 1 && driverId && driverId !== "blocked" && String(driverId) !== String(champion)) return;
+    if (number !== 1 && driverId && driverId !== "blocked" && Object.entries(assignments).some(([n, id]) => n !== "1" && Number(n) !== number && String(id) === String(driverId))) {
       setMessage("Ce pilote possède déjà un numéro permanent dans cette catégorie.");
       return;
     }
@@ -37,7 +37,7 @@ export function DriverNumbersPanel({ drivers, seasons, titles, numbers = {}, onS
   };
   const selectNumber = (number) => {
     setSelected(number);
-    setChoice(String(assignments[number] || ""));
+    setChoice(assignments[number] === "blocked" ? "" : String(assignments[number] || ""));
     setMessage("");
   };
   const button = { background: "#252b3b", color: "white", border: "1px solid #475569", borderRadius: 10, padding: "10px 14px", cursor: "pointer" };
@@ -49,8 +49,8 @@ export function DriverNumbersPanel({ drivers, seasons, titles, numbers = {}, onS
     </div>
     <p style={{ margin: 0 }}>Choisis un numéro pour l’attribuer, le conserver ou le libérer à partir de cette saison. Le numéro 1 est réservé au champion de la saison précédente.</p>
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(78px, 1fr))", gap: 8 }}>
-      {Array.from({ length: 99 }, (_, i) => i + 1).map((number) => <button key={number} type="button" onClick={() => selectNumber(number)} style={{ ...button, minHeight: 65, display: "grid", gap: 4, background: selected === number ? "#5b21b6" : assignments[number] ? "#26374b" : "#1c2636", borderColor: assignments[number] ? "#38bdf8" : "#475569" }}>
-        <strong style={{ fontSize: 20 }}>{number}</strong><small>{assignments[number] ? name(assignments[number]) : number === 1 ? "Champion" : "Libre"}</small>
+      {Array.from({ length: 99 }, (_, i) => i + 1).map((number) => <button key={number} type="button" onClick={() => selectNumber(number)} style={{ ...button, minHeight: 65, display: "grid", gap: 4, background: selected === number ? "#5b21b6" : assignments[number] === "blocked" ? "#4c2530" : assignments[number] ? "#26374b" : "#1c2636", borderColor: assignments[number] === "blocked" ? "#fb7185" : assignments[number] ? "#38bdf8" : "#475569" }}>
+        <strong style={{ fontSize: 20 }}>{number}</strong><small>{assignments[number] === "blocked" ? "Bloqué" : assignments[number] ? name(assignments[number]) : number === 1 ? "Champion" : "Libre"}</small>
       </button>)}
     </div>
     {selected && <div style={{ display: "grid", gap: 12, padding: 16, border: "1px solid #475569", borderRadius: 14 }}>
@@ -59,7 +59,8 @@ export function DriverNumbersPanel({ drivers, seasons, titles, numbers = {}, onS
         <select style={button} value={choice} onChange={(e) => setChoice(e.target.value)}><option value="">Choisir un pilote</option>{eligible.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         <button type="button" style={button} disabled={selected === 1 ? !champion : !choice} onClick={() => save(selected, selected === 1 ? champion : choice)}>{assignments[selected] ? "Conserver / attribuer" : "Attribuer"}</button>
-        <button type="button" style={button} onClick={() => save(selected, null)}>Libérer le numéro</button>
+        <button type="button" style={button} onClick={() => save(selected, "blocked")}>Bloquer le numéro</button>
+        <button type="button" style={button} onClick={() => save(selected, null)}>{assignments[selected] === "blocked" ? "Débloquer le numéro" : "Libérer le numéro"}</button>
         <button type="button" style={button} onClick={() => setSelected(null)}>Fermer</button>
       </div>
       {message && <p role="status">{message}</p>}
