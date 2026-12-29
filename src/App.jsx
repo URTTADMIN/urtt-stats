@@ -4,6 +4,7 @@ import { supabase } from "./supabaseClient";
 import { useRef } from "react";
 import { AppearanceAdminPanel, ChristmasBackdrop, ChristmasEventAdminPanel, ChristmasPublicPage, DEFAULT_APPEARANCE } from "./christmas";
 import "./christmas.css";
+import { DriverNumbersPanel, getDriverNumbersForSeason } from "./DriverNumbers";
 
 const POINTS_SYSTEM = [30, 25, 22, 20, 18, 16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 const F2_SEASONS_3_AND_4_POINTS_SYSTEM = [20, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
@@ -85,6 +86,7 @@ const ADMIN_PAGE_OPTIONS = [
   { id: "search", icon: "🔎", label: "Recherche" },
   { id: "titles", icon: "👑", label: "Titres" },
   { id: "drivers", icon: "👥", label: "Pilotes" },
+  { id: "driver-numbers", icon: "🔢", label: "Numéros de pilotes" },
   { id: "championship-stats", icon: "📊", label: "Stats championnats" },
   { id: "card-generation", icon: "🃏", label: "Cartes" },
   { id: "teams", icon: "🏎️", label: "Écuries" },
@@ -107,7 +109,7 @@ const ADMIN_PAGE_OPTIONS = [
 ];
 const ADMIN_PAGE_GROUPS = [
   { id: "overview", label: "Vue générale", icon: "🏠", pages: ["dashboard", "supabase", "search"] },
-  { id: "management", label: "Gestion P & C", icon: "🏎️", pages: ["titles", "drivers", "teams", "development"] },
+  { id: "management", label: "Gestion P & C", icon: "🏎️", pages: ["titles", "drivers", "driver-numbers", "teams", "development"] },
   { id: "calendar", label: "Gestion Calendrier", icon: "📅", pages: ["races", "planning", "editions", "offseason-lemans", "offseason-indy", "results"] },
   { id: "stats", label: "Statistique", icon: "📊", pages: ["race-awards", "championship-stats"] },
   { id: "fun", label: "Hors URTT / Fun", icon: "🎮", pages: ["card-generation", "channel-points", "easter-egg-admin"] },
@@ -3094,7 +3096,7 @@ export default function URTTAdminPanel() {
   const adminRacesBySelectedCategory = useMemo(() => createSeasonMapFromCalendar(allCalendarRaces, adminSelectedCategoryId), [allCalendarRaces, adminSelectedCategoryId]);
   const currentSeasonRaces = racesBySelectedCategory[effectiveSelectedSeasonId] || [];
   const currentAdminSeasonRaces = adminRacesBySelectedCategory[selectedSeasonId] || adminRacesBySelectedCategory[effectiveSelectedSeasonId] || [];
-  const computed = useMemo(() => computeStats({ drivers, teams, raceResults, selectedCategoryId, seasonTitles }), [drivers, teams, raceResults, selectedCategoryId, seasonTitles]);
+  const computed = useMemo(() => computeStats({ drivers, teams, raceResults, selectedCategoryId, seasonTitles, driverNumbers: siteSettings.driverNumbers }), [drivers, teams, raceResults, selectedCategoryId, seasonTitles, siteSettings.driverNumbers]);
   const cardStandingsByCategory = useMemo(() => Object.fromEntries(CARD_COLLECTION_CATEGORY_IDS.map((categoryId) => {
     const stats = computeStats({ drivers, teams, raceResults, selectedCategoryId: categoryId, seasonTitles });
     return [categoryId, stats.driverStatsBySeason];
@@ -4855,6 +4857,7 @@ export default function URTTAdminPanel() {
     isSaving={isSaving}
   />
 )}
+          {visibleAdminPage === "driver-numbers" && <DriverNumbersPanel drivers={drivers} seasons={seasonOptions} titles={seasonTitles} numbers={siteSettings.driverNumbers} onSave={updateSiteSetting} categories={adminCategoryOptions.filter((category) => ["F1", "F2", "FE"].includes(category.id))} initialSeason={effectiveSelectedSeasonId} />}
           {visibleAdminPage === "drivers" && <AdminDrivers drivers={filteredDrivers} teams={teams} selectedSeasonId={effectiveSelectedSeasonId} categoryOptions={adminCategoryOptions} form={driverForm} setForm={setDriverForm} editingId={editingDriverId} isSaving={isSaving} onSave={saveDriver} onEdit={(driver) => { setEditingDriverId(driver.id); setDriverForm({ ...driver, teamHistory: driver.teamHistory || {}, participations: driver.participations || {} }); }} onDelete={deleteDriver} onCancel={() => { setDriverForm(emptyDriver); setEditingDriverId(null); }} search={search} setSearch={setSearch} />}
           {visibleAdminPage === "championship-stats" && <ChampionshipStatsAdminPanel drivers={drivers} teams={teams} raceResults={raceResults} seasonTitles={seasonTitles} allCalendarRaces={allCalendarRaces} categoryOptions={adminCategoryOptions} seasonOptions={seasonOptions} />}
           {visibleAdminPage === "card-generation" && <SeasonCardsAdminPanel standingsBySeason={computed.driverStatsBySeason} standingsByCategory={cardStandingsByCategory} teamStandingsByCategory={cardTeamStandingsByCategory} offSeasonEntries={offSeasonEntries} allDrivers={drivers} teams={teams} selectedCategoryId={adminSelectedCategoryId} setSelectedCategoryId={setSelectedCategoryId} categoryOptions={adminCategoryOptions} selectedSeasonId={effectiveSelectedSeasonId} setSelectedSeasonId={setSelectedSeasonId} seasonOptions={seasonOptions} siteSettings={siteSettings} onUpdateSetting={updateSiteSetting} isSaving={isSaving} />}
@@ -4896,13 +4899,16 @@ export default function URTTAdminPanel() {
   );
 }
 
-function computeStats({ drivers, teams, raceResults, selectedCategoryId, seasonTitles = [] }) {
+function computeStats({ drivers, teams, raceResults, selectedCategoryId, seasonTitles = [], driverNumbers = {} }) {
   const activeCategoryId = normalizeCategoryId(selectedCategoryId);
   const latestSeasonId = getSeasonOptions().at(-1)?.id || "S16";
   const blankDriverStats = (driver, seasonId) => {
     const seasonTeamId = driver.teamHistory?.[seasonId] || driver.teamId;
+    const assignedNumbers = getDriverNumbersForSeason(driverNumbers, activeCategoryId, seasonId);
+    const assignedNumber = Object.entries(assignedNumbers).find(([, id]) => id != null && String(id) === String(driver.id))?.[0];
     return {
       ...driver,
+      number: assignedNumber ? Number(assignedNumber) : Object.keys(assignedNumbers).length ? 0 : driver.number,
       teamId: seasonTeamId,
       teamName: teams.find((team) => idsEqual(team.id, seasonTeamId))?.name || "Sans écurie",
       ...(activeCategoryId === "F1" ? {
